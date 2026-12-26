@@ -4,21 +4,12 @@
 local util = dofile("scripts/util.lua")
 util.ensure_fennel()
 
-local path = "src/?.fnl;src/?/init.fnl"
 local raw_path = "dist/neowtext.raw.lua"
 local out_path = "dist/neowbunto.lua"
 
 util.mkdir_p("dist")
 
-local compile = string.format(
-	'%s --require-as-include --add-fennel-path "%s" --compile src/init.fnl > %s',
-	util.fennel_cmd(),
-	path,
-	raw_path
-)
-if not util.exec(compile) then
-	util.die("build FAIL: fennel compile")
-end
+util.compile_fennel("src/init.fnl", raw_path)
 
 local raw = util.read(raw_path)
 if not raw or raw == "" then

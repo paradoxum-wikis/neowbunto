@@ -68,6 +68,18 @@ function util.fennel_cmd()
 	return "./" .. util.fennel_bin
 end
 
+function util.compile_fennel(input, output)
+	local compile = string.format(
+		'%s --require-as-include --add-fennel-path "src/?.fnl;src/?/init.fnl" --compile %s > %s',
+		util.fennel_cmd(),
+		util.shell_quote(input),
+		output
+	)
+	if not util.exec(compile) then
+		util.die("build FAIL: fennel compile")
+	end
+end
+
 function util.mkdir_p(dir)
 	if util.is_win then
 		if not util.exec('if not exist "' .. dir .. '" mkdir "' .. dir .. '"') then

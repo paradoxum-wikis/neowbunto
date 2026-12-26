@@ -12,7 +12,9 @@ Commands:
 	help, -h             Show this help
 	setup                Download vendor deps (Fennel, DumbLuaParser, ...)
 	build                Compile + minify+optimize src/init.fnl -> dist/neowbunto.lua
+	js [entry.fnl]       Compile src/init.fnl or another entry to an ES module in dist/
 	test                 Unit tests + corpus
+	jstest [dir...]      Compare the JS build with real Lua on tests/towers and dirs of .wiki files
 	check                Build and check the ship file
 	corpus               Corpus tests
 	compile <in.fnl> [out.lua]
@@ -25,8 +27,11 @@ Anything else is passed through to the actual Fennel CLI:
 ]])
 end
 
-local function run_script(path)
+local function run_script(path, args)
 	local cmd = 'lua "' .. path .. '"'
+	for _, value in ipairs(args or {}) do
+		cmd = cmd .. " " .. util.shell_quote(value)
+	end
 	if not util.exec(cmd) then
 		os.exit(1)
 	end
@@ -112,6 +117,10 @@ elseif cmd == "setup" then
 	run_script("scripts/setup.lua")
 elseif cmd == "build" then
 	run_script("scripts/build.lua")
+elseif cmd == "js" then
+	run_script("scripts/js.lua", shift(arg))
+elseif cmd == "jstest" then
+	run_script("scripts/js_test.lua", shift(arg))
 elseif cmd == "test" then
 	run_script("scripts/test.lua")
 elseif cmd == "corpus" then
