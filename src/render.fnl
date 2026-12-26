@@ -193,22 +193,22 @@
 (var xd-ctx nil)
 (var xd-env nil)
 (var xd-cache nil)
-(var xd-depth 0)
-(var xd-expand nil)
+(local xd-active {})
 
 (fn expand-token [name]
-  (let [r (eval-var-name name xd-ctx xd-env xd-cache)]
-    (if (not= (type r) :string) (and r (fmt r))
-        (find r "$" 1 true) (xd-expand r)
-        r)))
-
-(set xd-expand (fn [s]
-                 (set xd-depth (+ xd-depth 1))
-                 (when (> xd-depth 12)
-                   (error "expand-dollars: nesting too deep"))
-                 (let [out (gsub-dollars s xd-env expand-token)]
-                   (set xd-depth (- xd-depth 1))
-                   out)))
+  ;; $A$ = {{Foo|$A$}} never ends
+  ;; so the inner $A$ stays raw
+  (when (not (. xd-active name))
+    (let [r (eval-var-name name xd-ctx xd-env xd-cache)]
+      (if (not= (type r) :string)
+          (and r (fmt r))
+          (find r "$" 1 true)
+          (do
+            (set (. xd-active name) true)
+            (let [out (gsub-dollars r xd-env expand-token)]
+              (set (. xd-active name) nil)
+              out))
+          r))))
 
 (fn expand-dollars [text ctx formula-env parse-cache]
   ;; replacements are not scanned again
@@ -216,8 +216,7 @@
   (set xd-ctx ctx)
   (set xd-env formula-env)
   (set xd-cache parse-cache)
-  (set xd-depth -1)
-  (xd-expand text))
+  (gsub-dollars text formula-env expand-token))
 
 (fn coerce-row-value [v]
   (or (wikitable.scrape-number v) v))
@@ -546,7 +545,8 @@
                                               (.. "<ref" group-attr " name=\""
                                                   ref-name "\"/>")))
                                         (if (str:find "$" 1 true)
-                                            (expand-dollars str ctx formula-env
+                                            (expand-dollars (.. "$" name "$")
+                                                            ctx formula-env
                                                             parse-cache)
                                             str))))))))))))
 

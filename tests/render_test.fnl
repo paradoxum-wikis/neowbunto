@@ -604,6 +604,23 @@ Costs $500 now. DPS is $DPS$ and see $50REF$.
                            1 true) "free text")
     (assert-true (out:find "|0||$500 and dps 10\n" 1 true) "cell")
     (assert-true (out:find "|1||$500 and dps 10\n" 1 true) "recursion"))
+  (suite "self-referencing template var does not take the page down")
+  (let [wiki "<var>
+$A$ = {{Foo|$A$}}
+$B$ = {{Foo|$C$}}
+$C$ = {{Bar|$B$}}
+$OK$ = 2 + 2
+</var>
+$A$ and $B$ and $OK$
+{| class=\"wikitable\"
+! Level !! Note
+|-
+| 0 || $A$ then $OK$
+|}"
+        out (render-page wiki nil {:seed 1})]
+    (assert-true (out:find "{{Foo|$A$}} and {{Foo|{{Bar|$B$}}}} and 4\n" 1 true)
+                 "free text")
+    (assert-true (out:find "}} then 4\n" 1 true) "cell"))
   true)
 
 {:run run}
