@@ -132,7 +132,7 @@ mw = {
 	},
 	language = {
 		getContentLanguage = function()
-			return { formatNum = function(_, n) return ("%.3f"):format(n) end }
+			return { formatNum = function(_, n) return ("%.10f"):format(n) end }
 		end,
 	},
 	title = { getCurrentTitle = function() return { text = "Caf\195\169" } end },
@@ -165,8 +165,10 @@ local function write_records(name)
 end
 
 util.compile_fennel("src/init.fnl", dir .. "engine.lua")
+util.compile_fennel("src/editor.fnl", dir .. "editor.lua")
 util.compile_fennel("tests/mwexpr.fnl", dir .. "mwexpr.lua")
 local engine = build("engine")
+build("editor")
 build("mwexpr")
 
 local SHOW = "local function show(v) mw.log(type(v) .. ' ' .. tostring(v)) end\n"
@@ -221,17 +223,47 @@ end
 print(("  %d constructs are build errors"):format(#snippets.rejected))
 
 local mwexpr = assert(loadfile(dir .. "mwexpr.lua"))().eval
+local function frame(text)
+	return {
+		args = { text },
+		callParserFunction = function(_, call) return mwexpr(call.args[1]) end,
+		preprocess = function(_, s) return (s:gsub("{{#expr:(.-)}}", mwexpr)) end,
+	}
+end
 local chunk = assert(loadfile(dir .. "engine.lua"))
 local function page(text)
+	-- evaluate put its own there
+	mw.addWarning = push
 	-- the wiki runs the module anew for every page
 	for name in pairs(package.preload) do
 		package.loaded[name] = nil
 	end
-	return chunk().heeho({
-		args = { text },
-		callParserFunction = function(_, call) return mwexpr(call.args[1]) end,
-		preprocess = function(_, s) return (s:gsub("{{#expr:(.-)}}", mwexpr)) end,
-	})
+	return chunk().heeho(frame(text))
+end
+
+for name in pairs(package.preload) do
+	package.loaded[name] = nil
+end
+-- one module and one frame for every page like in the editor
+local editor_frame = frame()
+function mw.getCurrentFrame() return editor_frame end
+local editor = assert(loadfile(dir .. "editor.lua"))()
+local function data(text, digits)
+	local result = editor.evaluate(text, digits)
+	local lines = {}
+	for _, t in ipairs(result.tables) do
+		lines[#lines + 1] = t.title .. "\n" .. table.concat(t.headers, "||")
+		for _, rows in ipairs({ t.rows, t.rof }) do
+			lines[#lines + 1] = "rows"
+			for _, row in ipairs(rows) do
+				lines[#lines + 1] = table.concat(row, "||")
+			end
+		end
+	end
+	for _, warning in ipairs(result.warnings) do
+		lines[#lines + 1] = warning
+	end
+	return table.concat(lines, "\n")
 end
 
 local folders = { "tests/towers" }
@@ -242,7 +274,10 @@ for _, folder in ipairs(folders) do
 	local list = assert(io.popen(util.is_win and 'dir /b "' .. folder:gsub("/", "\\") .. '\\*.wiki"' or 'cd "' .. folder .. '" && ls *.wiki'))
 	for name in list:lines() do
 		local path = folder .. "/" .. name:gsub("\r", "")
-		record(path, page, read(path))
+		local text = read(path)
+		record(path, page, text)
+		record("2 " .. path, data, text, 2)
+		record("10 " .. path, data, text, 10)
 	end
 	list:close()
 end

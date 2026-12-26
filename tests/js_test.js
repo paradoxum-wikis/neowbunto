@@ -9,10 +9,11 @@ const mw = {
 	addWarning: (text) => void log.push(text),
 	text: { unstripNoWiki: (s) => s, nowiki: (s) => s },
 	language: {
-		getContentLanguage: () => ({ formatNum: (n) => n.toFixed(3) }),
+		getContentLanguage: () => ({ formatNum: (n) => n.toFixed(10) }),
 	},
 	title: { getCurrentTitle: () => ({ text: "Café" }) },
 	uri: { encode: (s) => s },
+	getCurrentFrame: () => editorFrame,
 	host: {
 		list: [1, { name: "two" }],
 		text: "é😀",
@@ -112,16 +113,32 @@ try {
 
 const { eval: expr } = (await load("mwexpr"))(mw);
 const { heeho } = (await load("engine"))(mw);
-const pages = compare("pages.txt", (path) =>
-	heeho({
-		args: [readFileSync(path, "utf8").replaceAll("\r\n", "\n")],
-		callParserFunction: ({ args }) => expr(args[0]),
-		preprocess: (text) =>
-			text.replace(/\{\{#expr:([^]*?)\}\}/g, (_, body) => expr(body)),
-	}),
-);
+const { evaluate } = (await load("editor"))(mw);
+const frame = (text) => ({
+	args: [text],
+	callParserFunction: ({ args }) => expr(args[0]),
+	preprocess: (text) =>
+		text.replace(/\{\{#expr:([^]*?)\}\}/g, (_, body) => expr(body)),
+});
+const editorFrame = frame();
+const data = (text, digits) => {
+	const { tables, warnings } = evaluate(text, digits);
+	const lines = tables.flatMap(({ title, headers, rows, rof }) => [
+		title,
+		headers.join("||"),
+		...[rows, rof]
+			.filter(Boolean)
+			.flatMap((rows) => ["rows", ...rows.map((row) => row.join("||"))]),
+	]);
+	return [...lines, ...warnings].join("\n");
+};
+const pages = compare("pages.txt", (name) => {
+	const [, digits, path] = name.match(/^(?:(2|10) )?(.*)$/);
+	const text = readFileSync(path, "utf8").replaceAll("\r\n", "\n");
+	return digits ? data(text, Number(digits)) : heeho(frame(text));
+});
 
 console.log(
-	`  JS equals Lua on ${snippetCount} snippets and ${pages} pages with ${failures} failures`,
+	`  JS equals Lua on ${snippetCount} snippets and ${pages / 3} pages with ${failures} failures`,
 );
 if (failures) process.exit(1);
