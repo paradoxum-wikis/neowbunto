@@ -559,6 +559,31 @@ $FNC-ROFBUG$ = Firerate
     (assert-true (out:find "||style=\"width:50px\" | <span" 1 true) "attrs first")
     (assert-true (out:find "\">1</span>" 1 true) "normal value")
     (assert-true (out:find "\">1.025</span>" 1 true) "bugged value"))
+  (suite "minus sign survives a unit or a template")
+  (let [wiki "<var>
+$X$ = Mod * 2
+$Y$ = Gun Stats.Mod * 2
+</var>
+{| class=\"wikitable\"
+! colspan=\"4\" | Gun Stats
+|-
+! Level !! Mod !! X !! Y
+|-
+| 0 || -5% || $X$ || $Y$
+|-
+| 1 || {{Red|-1,000}} || $X$ || $Y$
+|-
+| 2 || N-5 || $X$ || $Y$
+|-
+| 3 || 1-3 || $X$ || $Y$
+|}"
+        out (render-page wiki nil {:seed 1})]
+    ;; row and Table.Col have to agree
+    (assert-true (out:find "||-5%||-10||-10\n" 1 true) "unit")
+    (assert-true (out:find "||{{Red|-1,000}}||-2000||-2000\n" 1 true)
+                 "in a template")
+    (assert-true (out:find "||N-5||10||10\n" 1 true) "hyphen is not a sign")
+    (assert-true (out:find "||1-3||2||2\n" 1 true) "range takes the first"))
   true)
 
 {:run run}

@@ -3,6 +3,7 @@
 (local config (require :config))
 (local mwexpr (require :mwexpr))
 (local parser (require :parser))
+(local {: scrape-number} (require :wikitable))
 
 ;; ties by name so pairs order cannot change output
 (fn longer-first? [a b]
@@ -16,21 +17,10 @@
   ;; numbers, "1,000", {{Money|7500}} scrape, N/A -> 0 (stats tables)
   (if (= (type v) :number)
       v
-      (let [str (pick-values 1 (: (tostring (or v "")) :match "^%s*(.-)%s*$"))
-            lower (str:lower)]
-        (if (or (= lower "n/a") (= lower "na") (= lower "-") (= str ""))
+      (let [lower (v:lower)]
+        (if (or (= lower "n/a") (= lower "na") (= lower "-") (= lower ""))
             0
-            (let [(cleaned) (str:gsub "," "")
-                  n (tonumber cleaned)]
-              (if (not= n nil)
-                  n
-                  ;; $DPS2$ is a formula, not 2
-                  (let [body (if (cleaned:find "$" 1 true)
-                                 (pick-values 1
-                                              (cleaned:gsub "%$%a[^%$]*%$" ""))
-                                 cleaned)
-                        m (body:match "%-?%d+%.?%d*")]
-                    (and m (tonumber m)))))))))
+            (scrape-number v)))))
 
 (fn as-number [v label]
   (let [n (extract-number v)]

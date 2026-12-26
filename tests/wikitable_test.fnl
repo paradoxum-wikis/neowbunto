@@ -4,6 +4,7 @@
 (local {: parse-level-keys
         : clean-header-text
         : split-attrs
+        : scrape-number
         : split-header-cells
         : split-row-cells
         : parse-table
@@ -151,6 +152,17 @@
              "file link")
   (let [t (parse-table "{|\n! Level !! style=\"width:50px\" | Damage\n|}" {})]
     (assert-eq t.headers ["Level" "Damage"] "header attrs"))
+  (suite "scrape-number")
+  (each [text n (pairs {"5" 5
+                        "-5%" -5
+                        "{{Money|7,500}}" 7500
+                        "{{Red|-1,000.5}}" -1000.5
+                        "N-5" 5
+                        "1-3" 1
+                        "$DPS2$ 4s" 4})]
+    (assert-eq (scrape-number text) n text))
+  (assert-eq (scrape-number "$DPS2$") nil "formula name")
+  (assert-eq (scrape-number "None") nil "text")
   true)
 
 {:run run}

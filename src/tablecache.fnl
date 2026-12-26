@@ -2,6 +2,7 @@
 
 (local {: parse-level-keys
         : split-attrs
+        : scrape-number
         : trim
         : index-col
         : parse-all-tables} (require :wikitable))
@@ -54,18 +55,6 @@
     (set (. row stripped) value))
   value)
 
-(fn extract-number [v]
-  (if (= (type v) :number)
-      v
-      (let [n (tonumber v)]
-        (if (not= n nil)
-            n
-            ;; $Firerate2$ is a formula, not 2
-            (let [s (pick-values 1 (: (tostring (or v "")) :gsub "%$%a[^%$]*%$"
-                                      ""))
-                  m (s:match "%-?%d+%.?%d*")]
-              (and m (tonumber m)))))))
-
 (fn level-keys [v]
   ;; 1e14 prints as 1e+14, which parse-level-keys reads as 1..14
   (if (and (= (type v) :number) (>= v 0) (< v 1e14) (= v (math.floor v)))
@@ -106,7 +95,7 @@
                                               true)
                                res-norm))
               (when (. rof-cols header)
-                (let [n (extract-number res-norm)]
+                (let [n (scrape-number res-norm)]
                   (when n
                     (set rof-val (rof-fn n rof-offset)))))
               (set-row-field row-rof header header-key rof-val))))

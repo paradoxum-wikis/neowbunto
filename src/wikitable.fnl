@@ -66,6 +66,18 @@
         (values (or value cell) attrs))
       cell))
 
+(fn scrape-number [v]
+  ;; {{Money|7,500}} is 7500
+  ;; -5% is -5 but N-5 is 5
+  ;; $DPS2$ is formula and not 2
+  (or (tonumber v)
+      (let [(text) (if (find v "$" 1 true) (v:gsub "%$%a[^%$]*%$" "") v)
+            (letter sign digits) (text:match "(%a?)(%-?)(%d[%d,]*%.?%d*)")]
+        (when digits
+          (let [(plain) (digits:gsub "," "")
+                n (tonumber plain)]
+            (if (and (= sign "-") (= letter "")) (- n) n))))))
+
 (fn clean-header-text [cell]
   (var h (split-attrs (trim cell)))
   (when (find h "<" 1 true)
@@ -250,6 +262,7 @@
 
 {:trim trim
  :split-attrs split-attrs
+ :scrape-number scrape-number
  :parse-level-keys parse-level-keys
  :clean-header-text clean-header-text
  :strip-cell-refs strip-cell-refs

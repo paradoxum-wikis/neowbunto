@@ -208,14 +208,7 @@
   (xd-expand text))
 
 (fn coerce-row-value [v]
-  ;; a failed $DPS2$ stays text, it is not 2
-  (or (tonumber v)
-      (let [s (and (= (type v) :string)
-                   (if (v:find "$" 1 true)
-                       (pick-values 1 (v:gsub "%$%a[^%$]*%$" ""))
-                       v))
-            m (and s (s:match "[%d,]+%.?%d*"))]
-        (or (and m (tonumber (pick-values 1 (m:gsub "," "")))) v))))
+  (or (wikitable.scrape-number v) v))
 
 (fn detect-table-branch [tbl branch-map]
   (var branch "")
@@ -465,12 +458,10 @@
                     (set-row-field! row-norm h h-key norm)
                     (when has-rof
                       (set-row-field! row-rof h h-key rof)))
-                  (when (and has-rof h (. rof-cols h))
-                    (let [n (or num (tonumber (value:match "%d+%.?%d*")))]
-                      (when n
-                        (let [rv (tablecache.rof-bug n rof-offset)]
-                          (set-row-field! row-rof h h-key rv)
-                          (set v-rof (fmt rv 3))))))
+                  (when (and has-rof h (. rof-cols h) (= (type norm) :number))
+                    (let [rv (tablecache.rof-bug norm rof-offset)]
+                      (set-row-field! row-rof h h-key rv)
+                      (set v-rof (fmt rv 3))))
                   (if (and has-rof (not= value v-rof))
                       ;; attrs only work outside of spans
                       (set (. outc ci)
