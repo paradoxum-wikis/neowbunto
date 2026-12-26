@@ -946,6 +946,11 @@ $TE$ = $FNC-TOTAL-EXP$
 </tabber>") (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "|3||6\n" 1 true) "Regular sums $EXP$")
     (assert-true (out:find "|3||600\n" 1 true) "PVP sums $PVP-EXP$"))
+  (suite "bad $FNC-COST$ does not take the page down")
+  (assert-eq (render-page "<var>\n$FNC-COST$ = 100; abc\n</var>\n{|\n! Level !! T !! X\n|-\n| 0 || $FNC-TOTALPRICE$ || {{#expr:1 + 1}}\n|}"
+                          (mw._makeFrame) {:seed 1})
+             "{|\n! Level !! T !! X\n|-\n|0||$FNC-TOTALPRICE$||2\n|}"
+             "only its cell")
   true)
 
 {:run run}

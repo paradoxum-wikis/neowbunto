@@ -481,7 +481,14 @@
 
 (fn node-handlers.intrinsic [ctx node]
   (case (. node 2)
-    :totalprice (sum-series ctx.costs ctx.level ctx.branch ctx.schema)
+    :totalprice (do
+                  ;; a bad list fails its cells and not the page
+                  (when (not ctx.costs)
+                    (let [key (config.get-var-key ctx.vars ctx.prefix "FNC-"
+                                                  "COST")]
+                      (set ctx.costs
+                           (config.parse-number-list (. ctx.vars key)))))
+                  (sum-series ctx.costs ctx.level ctx.branch ctx.schema))
     :total (sum-total ctx (. node 3))
     _ (error (.. "eval: unknown intrinsic " (tostring (. node 2))))))
 

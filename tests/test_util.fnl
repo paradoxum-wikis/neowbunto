@@ -107,8 +107,7 @@
              :parse-cache {}
              :frame (mw._makeFrame)
              :table-cache {}
-             :branch-map {}
-             :costs []}]
+             :branch-map {}}]
     (each [_ from (ipairs [(or opts.config {}) opts])]
       (each [k v (pairs from)]
         (set (. ctx k) v)))

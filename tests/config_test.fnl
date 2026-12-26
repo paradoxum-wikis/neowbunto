@@ -79,7 +79,8 @@ $FSE-DETECTION$ = 3; ; 0
                  "literal ref kept as formula-env entry")))
   (suite "build-config costs / rof / no schema")
   (let [(cfg _) (parse-page-config electroshocker-var "")]
-    (assert-eq cfg.costs [375 200 700 2500 6350 16935] "costs list")
+    (assert-eq (parse-number-list (. cfg.vars "$FNC-COST$"))
+               [375 200 700 2500 6350 16935] "costs list")
     (assert-eq cfg.schema nil "no schema")
     (assert-eq (. cfg.rof-cols "Firerate") true "rof col")
     (assert-eq cfg.rof-offset nil "modern rof no fixed offset"))
@@ -103,8 +104,7 @@ $FSE-DETECTION$ = 3; ; 0
     (assert-eq cfg.schema ["N" "N" "A" "A" "B" "B"] "schema")
     (assert-eq (. cfg.branch-map "Top Path Stats") "A" "branch A")
     (assert-eq (. cfg.branch-map "Bottom Path Stats") "B" "branch B")
-    (assert-eq (index-overrides vars "") {"SentryStats" "Level"} "INDEX")
-    (assert-eq cfg.costs [100 200 50 60 70 80] "branched costs"))
+    (assert-eq (index-overrides vars "") {"SentryStats" "Level"} "INDEX"))
   (suite "PVP prefix COST fallback")
   (let [vars {"$FNC-COST$" "1; 2; 3" "$FNC-PVP-COST$" "10; 20; 30"}]
     (assert-eq (get-var-key vars "PVP" "FNC-" "COST") "$FNC-PVP-COST$"
@@ -186,7 +186,6 @@ $FSE-DETECTION$ = 3; ; 0
   ;; COST is a list not a formula even with semicolons
   (let [(cfg _) (parse-page-config "<var>\n$FNC-COST$ = 1; 2; 3\n$FNC-SCHEMA$ = N; A; A\n</var>"
                                    "")]
-    (assert-eq cfg.costs [1 2 3] "parsed as list")
     (assert-eq cfg.schema ["N" "A" "A"] "schema list")
     (assert-eq (. cfg.formula-env "FNC-COST") nil "not in formula-env"))
   (suite "multiline quoted var")

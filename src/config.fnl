@@ -207,9 +207,6 @@
         schema (parse-schema (. vars schema-key))]
     {:vars vars
      :prefix prefix
-     :costs (parse-number-list (or (. vars
-                                      (get-var-key vars prefix "FNC-" "COST"))
-                                   ""))
      :schema schema
      :branch-map (build-branch-map vars prefix)
      :formula-env (formula-env vars)}))

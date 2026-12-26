@@ -62,6 +62,11 @@
              ["'''Neowbunto''': $A$: missing closing ')'"
               "'''Neowbunto''': $B$: missing closing ')'"]
              "same reason twice")
+  (suite "bad cost list is named")
+  (assert-eq (warnings-of (page "$FNC-COST$ = 100; abc"
+                                "|-\n| 0 || 5 || $FNC-TOTALPRICE$\n"))
+             ["'''Neowbunto''': $FNC-TOTALPRICE$ at level 0 in \"Gun Stats\": not a number in list: `abc`"]
+             "in the cell that sums it")
   true)
 
 {:run run}

@@ -234,9 +234,8 @@
 
 (fn tab-ctx [cfg prefix parse-cache frame page-cache]
   ;; everything that eval reads
-  ;; COST/SCHEMA once per tab
-  (let [vars cfg.vars
-        costs (. vars (config.get-var-key vars prefix "FNC-" "COST"))]
+  ;; SCHEMA once per tab
+  (let [vars cfg.vars]
     {:row {}
      :level 0
      :branch ""
@@ -250,7 +249,6 @@
      ;; tab-scope cache so same title e.g. Regular/PVP do not collide
      :table-cache (tablecache.scope-page-cache page-cache prefix)
      :branch-map (config.build-branch-map vars prefix)
-     :costs (config.parse-number-list (or costs ""))
      :schema (config.parse-schema (. vars
                                      (config.get-var-key vars prefix "FNC-"
                                                          "SCHEMA")))}))
