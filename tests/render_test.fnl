@@ -443,6 +443,44 @@ $PVP-COST$ = 10; 20; 30
     (assert-true (out:find "||30||60" 1 true) "PVP L2 cost+total")
     (assert-true (not (out:find "||400" 1 true)) "not mixed 100+200+10+...")
     (assert-no-leftover-vars out "cost tabs"))
+  (suite "<tabber> inside of {{Tabber}} keeps the outer tab")
+  (let [tab (fn [spikes]
+              (.. "|<tabber>
+|-|Spike =
+{|
+! colspan=2 |Spikes
+|-
+! Level !! Traps
+|-
+| 1 || " spikes "
+|}
+|-|Mine =
+{|
+! Level !! Total !! Traps
+|-
+| 1 || $TP$ || $TRAP$
+|}
+</tabber>
+"))
+        out (render-page (.. "<var>
+$TP$ = $FNC-TOTAL-COST$
+$TRAP$ = Spikes.Traps
+$COST$ = 100; 200
+$PVP-COST$ = 10; 20
+</var>
+{{Tabber
+|Regular
+" (tab 7) "|PVP
+" (tab 6) "}}
+<tabber>Mine=
+{|
+! Level !! Total
+|-
+| 0 || $TP$
+|}
+</tabber>") (mw._makeFrame) {})]
+    (assert-true (out:find "|1||300||7" 1 true) "Regular Mine")
+    (assert-true (out:find "|1||30||6" 1 true) "PVP Mine"))
   (suite "array pin in a cell")
   (let [wiki "<var>
 $COST$ = 100; 200; 300

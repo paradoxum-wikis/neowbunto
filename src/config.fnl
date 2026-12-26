@@ -102,23 +102,13 @@
           (set i (+ i 1)))))
     (values vars is-fse rof-key)))
 
-(fn get-var-key [vars prefix suffix]
-  (let [prefix (or prefix "")]
-    (if (not= prefix "")
-        (let [k (dollar-key (.. "FNC-" prefix "-" suffix))]
-          (if (not= (. vars k) nil)
-              k
-              (dollar-key (.. "FNC-" suffix))))
-        (dollar-key (.. "FNC-" suffix)))))
-
-(fn get-array-var-key [vars prefix name]
-  (let [prefix (or prefix "")]
-    (if (not= prefix "")
-        (let [k (dollar-key (.. prefix "-" name))]
-          (if (not= (. vars k) nil)
-              k
-              (dollar-key name)))
-        (dollar-key name))))
+(fn get-var-key [vars prefix lead name]
+  ;; PVP|Landmine tries Landmine then PVP then no tab
+  (let [(outer tab) (prefix:match "^(.-)|?([^|]*)$")
+        key (dollar-key (.. lead tab (if (= tab "") "" "-") name))]
+    (if (or (= tab "") (. vars key))
+        key
+        (get-var-key vars outer lead name))))
 
 (fn strip-refs [raw]
   (var body (tostring (or raw "")))
@@ -166,7 +156,7 @@
     (split-semi raw)))
 
 (fn build-branch-map [vars prefix]
-  (let [schema-str (. vars (get-var-key vars prefix "SCHEMA"))]
+  (let [schema-str (. vars (get-var-key vars prefix "FNC-" "SCHEMA"))]
     (if (not schema-str)
         {}
         (let [schema (or (parse-schema schema-str) [])
@@ -177,7 +167,7 @@
             (when (and (not= letter trunk) (not (. seen letter)))
               (set (. seen letter) true)
               (table.insert branch-letters letter)))
-          (let [branch-key (get-var-key vars prefix "BRANCH")
+          (let [branch-key (get-var-key vars prefix "FNC-" "BRANCH")
                 branch-map {}]
             (var bi 1)
             (each [_ name (ipairs (parse-string-list (or (. vars branch-key) "")))]
@@ -211,12 +201,14 @@
 
 (fn build-config [vars prefix]
   (let [prefix (or prefix "")
-        schema-key (get-var-key vars prefix "SCHEMA")
-        index-key (get-var-key vars prefix "INDEX")
+        schema-key (get-var-key vars prefix "FNC-" "SCHEMA")
+        index-key (get-var-key vars prefix "FNC-" "INDEX")
         schema (parse-schema (. vars schema-key))]
     {:vars vars
      :prefix prefix
-     :costs (parse-number-list (or (. vars (get-var-key vars prefix "COST")) ""))
+     :costs (parse-number-list (or (. vars
+                                      (get-var-key vars prefix "FNC-" "COST"))
+                                   ""))
      :schema schema
      :branch-map (build-branch-map vars prefix)
      :index (parse-index-overrides (. vars index-key))
@@ -232,7 +224,6 @@
  :config-name? config-name?
  :parse-vars parse-vars
  :get-var-key get-var-key
- :get-array-var-key get-array-var-key
  :is-numeric-array-body is-numeric-array-body
  :parse-number-list parse-number-list
  :parse-schema parse-schema

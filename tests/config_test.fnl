@@ -15,7 +15,6 @@
         : is-numeric-array-body
         : parse-number-list
         : get-var-key
-        : get-array-var-key
         : formula-env
         : config-name?} (require :config))
 
@@ -107,14 +106,20 @@ $FSE-DETECTION$ = 3; ; 0
     (assert-eq cfg.costs [100 200 50 60 70 80] "branched costs"))
   (suite "PVP prefix COST fallback")
   (let [vars {"$FNC-COST$" "1; 2; 3" "$FNC-PVP-COST$" "10; 20; 30"}]
-    (assert-eq (get-var-key vars "PVP" "COST") "$FNC-PVP-COST$" "prefers PVP")
-    (assert-eq (get-var-key vars "" "COST") "$FNC-COST$" "default")
-    (assert-eq (get-var-key {"$FNC-COST$" "1"} "PVP" "COST") "$FNC-COST$"
-               "fallback to unprefixed"))
-  (suite "get-array-var-key for TOTAL-X")
+    (assert-eq (get-var-key vars "PVP" "FNC-" "COST") "$FNC-PVP-COST$"
+               "prefers PVP")
+    (assert-eq (get-var-key vars "" "FNC-" "COST") "$FNC-COST$" "default")
+    (assert-eq (get-var-key {"$FNC-COST$" "1"} "PVP" "FNC-" "COST")
+               "$FNC-COST$" "fallback to unprefixed"))
+  (suite "get-var-key for TOTAL-X")
   (let [vars {"$EXP$" "10; 20" "$PVP-EXP$" "1; 2"}]
-    (assert-eq (get-array-var-key vars "" "EXP") "$EXP$" "plain")
-    (assert-eq (get-array-var-key vars "PVP" "EXP") "$PVP-EXP$" "prefixed"))
+    (assert-eq (get-var-key vars "" "" "EXP") "$EXP$" "plain")
+    (assert-eq (get-var-key vars "PVP" "" "EXP") "$PVP-EXP$" "prefixed"))
+  (suite "nested tab inherits from its outer tab")
+  (let [vars {"$COST$" "1" "$PVP-COST$" "2" "$Spike-EXP$" "3"}]
+    (assert-eq (get-var-key vars "PVP|Spike" "" "COST") "$PVP-COST$" "outer")
+    (assert-eq (get-var-key vars "Regular|Spike" "" "COST") "$COST$" "no tab")
+    (assert-eq (get-var-key vars "PVP|Spike" "" "EXP") "$Spike-EXP$" "own"))
   (suite "TOTALPRICE via make-ctx + config")
   (let [(cfg _) (parse-page-config electroshocker-var "")
         ctx0 (make-ctx {:config cfg :level 0})

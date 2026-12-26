@@ -256,8 +256,7 @@
     (when tc
       (each [tname levels (pairs tc)]
         (when (and (= (type tname) :string) (= (type levels) :table)
-                   (not (tname:find "|" 1 true)) (s:find tname 1 true)
-                   (s:find (.. tname ".") 1 true))
+                   (s:find tname 1 true) (s:find (.. tname ".") 1 true))
           (let [row (cache-get levels ctx.level ctx.branch)]
             (when row
               (each [col _ (pairs row)]
@@ -409,7 +408,7 @@
   ;; number list or name of formula to sum
   (var series (. ctx.series name))
   (when (not series)
-    (let [key (config.get-array-var-key ctx.vars ctx.prefix name)
+    (let [key (config.get-var-key ctx.vars ctx.prefix "" name)
           raw (or (. ctx.vars key) "")]
       (set series
            (if (config.is-numeric-array-body raw)

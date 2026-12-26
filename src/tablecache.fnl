@@ -71,43 +71,31 @@
                   (set (. cache key) entry))))))))
     cache))
 
+(fn scopes [prefix]
+  ;; PVP|Spike is in the page then PVP then PVP|Spike
+  (let [out [""]]
+    (each [at (: (.. prefix "|") :gmatch "()|")]
+      (table.insert out (prefix:sub 1 (- at 1))))
+    out))
+
 (fn register-cache [page-cache table-name cache prefix]
   ;; same title under Regular/PVP
-  ;; bare key keeps first while rest is name|Prefix
-  (let [prefix (or prefix "")
-        key (if (not= prefix "")
-                (.. table-name "|" prefix)
-                table-name)]
-    (set (. page-cache key) cache)
-    (set (. page-cache (key:gsub "%s+" "")) cache)
-    (when (not (. page-cache table-name))
-      (set (. page-cache table-name) cache))
-    (let [(stripped) (table-name:gsub "%s+" "")]
-      (when (not (. page-cache stripped))
-        (set (. page-cache stripped) cache)))
-    page-cache))
+  ;; outer scopes keep the first one
+  (each [_ scope (ipairs (scopes prefix))]
+    (let [names (or (. page-cache scope) {})]
+      (set (. page-cache scope) names)
+      (each [_ name (ipairs [table-name
+                             (pick-values 1 (table-name:gsub "%s+" ""))])]
+        (when (or (= scope prefix) (not (. names name)))
+          (set (. names name) cache))))))
 
 (fn scope-page-cache [page-cache prefix]
-  ;; collapse Name|tab onto bare Name for this tab
-  (when page-cache
-    (let [prefix (or prefix "")]
-      (if (= prefix "")
-          page-cache
-          (let [view {}
-                suffix (.. "|" prefix)
-                slen (length suffix)]
-            (each [k v (pairs page-cache)]
-              (when (and (= (type k) :string) (not (k:find "|" 1 true)))
-                (set (. view k) v)))
-            (each [k v (pairs page-cache)]
-              (when (and (= (type k) :string) (> (length k) slen)
-                         (= (k:sub (- slen)) suffix))
-                (let [base (k:sub 1 (- (length k) slen))]
-                  (set (. view base) v)
-                  (let [(stripped) (base:gsub "%s+" "")]
-                    (when (not= stripped base)
-                      (set (. view stripped) v))))))
-            view)))))
+  ;; every table by bare name while those nearest to this tab win
+  (let [view {}]
+    (each [_ scope (ipairs (scopes prefix))]
+      (each [name cache (pairs (. page-cache scope))]
+        (set (. view name) cache)))
+    view))
 
 (fn table-name-of [table-ast fallback-index]
   (or table-ast.title
@@ -115,24 +103,26 @@
 
 (fn build-page-cache [tables prefixes cfg]
   ;; untitled later tab inherits first tab title at the same slot
-  (let [page {}
-        n-by-pfx {}
+  ;; nested tabs share the slots of their outer tab
+  (let [page {"" {}}
+        n-by-tab {}
         first-titles {}]
-    (var first-pfx nil)
+    (var first-tab nil)
     (each [i table-ast (ipairs tables)]
       (let [pfx (. prefixes i)
-            slot (+ (or (. n-by-pfx pfx) 0) 1)
+            tab (pfx:match "^[^|]*")
+            slot (+ (or (. n-by-tab tab) 0) 1)
             t table-ast.title
             name (or (and t (not= t "") t)
-                     (and first-pfx (not= pfx first-pfx) (. first-titles slot))
+                     (and first-tab (not= tab first-tab) (. first-titles slot))
                      (table-name-of table-ast i))
             idx (index-col table-ast cfg.index)
             cache (build-table-cache table-ast idx cfg)]
-        (set (. n-by-pfx pfx) slot)
+        (set (. n-by-tab tab) slot)
         ;; "" is notes before the tabber and not a tab as "" is truthy
-        (when (and (not first-pfx) (not= pfx ""))
-          (set first-pfx pfx))
-        (when (= pfx first-pfx)
+        (when (and (not first-tab) (not= tab ""))
+          (set first-tab tab))
+        (when (= tab first-tab)
           (set (. first-titles slot) name))
         (register-cache page name cache pfx)))
     page))

@@ -59,21 +59,22 @@
            (content-lang:formatNum (tonumber (strip-zeros raw)))))
     (. format-memo raw)))
 
-(fn extract-prefix [pre-text]
-  (var last "")
-  (local text (tostring (or pre-text "")))
-  (each [name (text:gmatch "|%s*([^|\n]+)%s*")]
-    (let [raw (trim name)]
-      (when (and (not (raw:match "^%-*$")) (not (raw:match "=%s*$")))
-        (let [(n) (raw:gsub "[^%a%d]+" "")]
-          (when (and (not= n "") (not= (n:lower) "tabber"))
-            (set last n))))))
-  (when (and (= last "") (text:find "-" 1 true) (text:find "=" 1 true))
-    (each [name (text:gmatch "%-?%-%s*|?%s*([^|\n<>={}\t/]+)%s*=%s*")]
-      (let [(n) (: (trim name) :gsub "[^%a%d]+" "")]
-        (when (not= n "")
-          (set last n)))))
-  last)
+(fn next-tab! [text tabs]
+  ;; {{Tabber}} is the outer tab and <tabber> the inner one
+  ;; since MediaWiki ends <tabber> at the first </tabber>
+  (each [at (text:gmatch "()[|<{]")]
+    (let [inner (or (text:match "^|%-|([^=]*)=" at)
+                    (text:match "^<tabber[^>]*>([^|=]*)=" at)
+                    (text:match "^</tabber(%s*)>" at))
+          outer (or (text:match "^{{%s*[Tt]abber(%s*)|" at)
+                    (and tabs.outer (text:match "^|([^|=<{\n]+)\n%s*|" at)))]
+      (when (or inner outer)
+        (set tabs.inner (or inner "")))
+      (when outer
+        (set tabs.outer outer))))
+  (let [(outer) (: (or tabs.outer "") :gsub "[^%a%d]+" "")
+        (inner) (tabs.inner:gsub "[^%a%d]+" "")]
+    (: (.. outer "|" inner) :match "^|?(.-)|?$")))
 
 (fn new-toggle-builder [?seed]
   (when ?seed
@@ -219,7 +220,7 @@
   ;; everything that eval reads
   ;; COST/SCHEMA once per tab
   (let [vars cfg.vars
-        costs (. vars (config.get-var-key vars prefix "COST"))]
+        costs (. vars (config.get-var-key vars prefix "FNC-" "COST"))]
     {:row {}
      :level 0
      :branch ""
@@ -235,7 +236,8 @@
      :branch-map (config.build-branch-map vars prefix)
      :costs (config.parse-number-list (or costs ""))
      :schema (config.parse-schema (. vars
-                                     (config.get-var-key vars prefix "SCHEMA")))}))
+                                     (config.get-var-key vars prefix "FNC-"
+                                                         "SCHEMA")))}))
 
 (fn set-row-field! [row header stripped value]
   (set (. row header) value)
@@ -467,15 +469,12 @@
     ;; prefixes while parsing
     ;; register needs them before process-table
     (var cursor 1)
-    (var prefix "")
+    (local tabs {:inner ""})
     (each [_ span (ipairs spans)]
-      (let [pre (content:sub cursor (- span.start 1))
-            tab (extract-prefix pre)]
-        (when (not= tab "")
-          (set prefix tab))
+      (let [pre (content:sub cursor (- span.start 1))]
         (table.insert pres pre)
         (table.insert parsed (wikitable.parse-table span.text))
-        (table.insert prefixes prefix)
+        (table.insert prefixes (next-tab! pre tabs))
         (set cursor (+ span.stop 1))))
     (let [parse-cache {}
           page-cache (tablecache.build-page-cache parsed prefixes cfg)
