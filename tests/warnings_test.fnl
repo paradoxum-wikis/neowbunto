@@ -52,6 +52,11 @@
   (assert-eq (warnings-of "$Base Stats.Nope@1$")
              ["'''Neowbunto''': $Base Stats.Nope@1$: unresolved table lookup 'Base Stats.Nope'"]
              "names the lookup")
+  (suite "failed #expr gives MediaWiki's reason")
+  (assert-eq (warnings-of (page "$DPS$ = {{#expr:5 / Damage}}"
+                                "|-\n| 0 || 0 || $DPS$\n"))
+             ["'''Neowbunto''': $DPS$ at level 0 in \"Gun Stats\": #expr 5 / 0: Expression error: Division by zero."]
+             "division by zero")
   true)
 
 {:run run}

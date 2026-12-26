@@ -401,9 +401,10 @@
 
 (fn eval-mw-expr-node [source ctx]
   (let [expr (materialize-expr-body source ctx)
-        [_ n] (parser-expr ctx.frame expr)]
+        [out n] (parser-expr ctx.frame expr)]
     (when (= n nil)
-      (error (.. "eval: #expr returned non-number for: " expr)))
+      ;; out is <strong class="error">Expression error: ...</strong>
+      (error (.. "eval: #expr " expr ": " (out:gsub "<[^>]*>" ""))))
     n))
 
 (fn substitute-row-keys [text row level]
