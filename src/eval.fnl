@@ -67,8 +67,8 @@
             (. ctx.formula-env name) (eval-formula ctx name)))))
 
 (fn row-field [row name rof?]
-  ;; cache rows keep Header_ROF
-  ;; live row-rof mutates in place
+  ;; cache rows keep Header_ROF for bugged columns
+  ;; live row-rof has them under the plain name
   (if rof?
       (let [rv (. row (.. name "_ROF"))]
         (if (not= rv nil) rv (. row name)))

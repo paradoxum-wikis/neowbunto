@@ -42,55 +42,33 @@
       (parse-level-keys v)))
 
 (fn build-table-cache [table-ast index-col cfg]
-  ;; ROF values live as Header_ROF on the same entry
-  (let [rof-cols cfg.rof-cols
-        headers table-ast.headers
-        n-headers (length headers)
+  ;; bugged ROF values live as Header_ROF on the same entry
+  ;; other columns have none since eval falls back to Header
+  (let [headers table-ast.headers
         header-keys (icollect [_ header (ipairs headers)]
                       (pick-values 1 (header:gsub "%s+" "")))
-        idx (or index-col (. headers 1))
-        idx-key (and idx (pick-values 1 (idx:gsub "%s+" "")))
-        has-rof (next rof-cols)
         cache {}]
-    (each [_ cells (ipairs table-ast.rows)]
-      (let [row-norm {}
-            row-rof (and has-rof {})]
-        (for [i 1 (math.min n-headers (length cells))]
-          (let [header (. headers i)
-                header-key (. header-keys i)
-                res-norm (coerce-cell (. cells i))]
-            (set-row-field row-norm header header-key res-norm)
-            (when has-rof
-              (var rof-val res-norm)
-              (when (. rof-cols header)
-                (let [n (scrape-number res-norm)]
-                  (when n
-                    (set rof-val (rof-bug n cfg.rof-offset)))))
-              (set-row-field row-rof header header-key rof-val))))
-        (let [index-val (when idx
-                          (or (. row-norm idx) (. row-norm idx-key)))]
-          (when (not= index-val nil)
-            (let [keys (level-keys index-val)
-                  entry row-norm]
-              (when has-rof
-                (each [k v (pairs row-rof)]
-                  (set (. entry (.. k "_ROF")) v)))
-              (if (= (length keys) 1)
-                  (let [key (. keys 1)]
-                    (when (= (type key) :number)
-                      (set entry.Level key)
-                      (when (and has-rof (= (. entry "Level_ROF") nil))
-                        (set entry.Level_ROF key)))
-                    (set (. cache key) entry))
-                  (each [_ key (ipairs keys)]
-                    (let [copy {}]
-                      (each [k v (pairs entry)]
-                        (set (. copy k) v))
-                      (when (= (type key) :number)
-                        (set copy.Level key)
-                        (when (and has-rof (= (. copy "Level_ROF") nil))
-                          (set copy.Level_ROF key)))
-                      (set (. cache key) copy)))))))))
+    (when index-col
+      (let [index-key (pick-values 1 (index-col:gsub "%s+" ""))]
+        (each [_ cells (ipairs table-ast.rows)]
+          (let [row {}]
+            (for [i 1 (math.min (length headers) (length cells))]
+              (let [header (. headers i)
+                    header-key (. header-keys i)
+                    value (coerce-cell (. cells i))
+                    n (and (. cfg.rof-cols header) (scrape-number value))]
+                (set-row-field row header header-key value)
+                (when n
+                  (set-row-field row (.. header "_ROF") (.. header-key "_ROF")
+                                 (rof-bug n cfg.rof-offset)))))
+            (let [keys (level-keys (or (. row index-col) (. row index-key)))]
+              ;; down to 1 as that takes row itself
+              (for [i (length keys) 1 -1]
+                (let [key (. keys i)
+                      entry (if (= i 1) row (collect [k v (pairs row)] k v))]
+                  (when (= (type key) :number)
+                    (set entry.Level key))
+                  (set (. cache key) entry))))))))
     cache))
 
 (fn register-cache [page-cache table-name cache prefix]

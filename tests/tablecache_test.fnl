@@ -87,7 +87,8 @@ $FNC-ROFBUG$ = Firerate
                                  {:rof-cols {"Firerate" true} :rof-offset 0.05})]
     (assert-eq (. (cache-get cache 0 "") "Firerate") 0.75 "norm firerate")
     (assert-near (. (cache-get cache 0 "") "Firerate_ROF") 0.80 1e-9
-                 "rof = +0.05"))
+                 "rof = +0.05")
+    (assert-eq (. (cache-get cache 0 "") "Damage_ROF") nil "others have none"))
   (suite "ROF col holding a $Name2$ formula is not rof-bug(2)")
   (let [ast (parse-table "{|
 ! Level !! Firerate
@@ -96,8 +97,14 @@ $FNC-ROFBUG$ = Firerate
 |}")
         cache (build-table-cache ast "Level"
                                  {:rof-cols {"Firerate" true} :rof-offset 0.05})]
-    (assert-eq (. (cache-get cache 0 "") "Firerate_ROF") "$Firerate2$"
+    (assert-eq (. (cache-get cache 0 "") "Firerate_ROF") nil
                "left for the remote re-eval"))
+  (suite "level range next to a branch key")
+  (let [ast (parse-table "{|\n! Level !! Damage\n|-\n| 1-2/3A || 9\n|}")
+        cache (build-table-cache ast "Level" {:rof-cols {}})]
+    (assert-eq (. cache 1 "Level") 1 "own level")
+    (assert-eq (. cache 2 "Level") 2 "own level")
+    (assert-eq (. cache "3A" "Level") "1-2/3A" "branch key keeps the text"))
   (suite "build-page-cache multi-table + titles")
   (let [tables (parse-tables harvester-page)
         page (build-page-cache tables ["" ""] {:rof-cols {"Firerate" true}})]
