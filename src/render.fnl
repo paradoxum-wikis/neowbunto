@@ -496,15 +496,11 @@
         (when (not= tab "")
           (set prefix tab))
         (table.insert pres pre)
-        (table.insert parsed (wikitable.parse-table span.text {} true))
+        (table.insert parsed (wikitable.parse-table span.text))
         (table.insert prefixes prefix)
         (set cursor (+ span.stop 1))))
     (let [parse-cache {}
-          page-cache (tablecache.build-page-cache parsed
-                                                  {:table-prefixes prefixes
-                                                   :index-overrides cfg.index
-                                                   :rof-cols cfg.rof-cols
-                                                   :rof-offset cfg.rof-offset})
+          page-cache (tablecache.build-page-cache parsed prefixes cfg)
           tabs {}]
       (each [i span (ipairs spans)]
         ;; free text kept raw until finalize-output (needs ref counts)
@@ -580,16 +576,11 @@
         out)))
 
 {:fmt fmt
- :extract-prefix extract-prefix
  :new-toggle-builder new-toggle-builder
  :next-cell-toggle! next-cell-toggle!
  :rof-cell-html rof-cell-html
  :make-editor-btn-html make-editor-btn-html
- :history-page? history-page?
  :wrap-rofbug wrap-rofbug
- :process-table process-table
  :build-out build-out
  :strip-var-blocks strip-var-blocks
- :render-page render-page
- :finalize-output finalize-output
- :expand-dollars expand-dollars}
+ :render-page render-page}

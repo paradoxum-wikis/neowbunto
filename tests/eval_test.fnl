@@ -5,18 +5,22 @@
         : assert-near
         : assert-error
         : assert-true
-        : make-ctx} (require :test_util))
+        : make-ctx
+        : parse-with-env
+        : parse-var-env} (require :test_util))
 
 (local eval (require :eval))
 (local {: sum-series} eval)
 
-(local {: parse-with-env : parse-var-env : parse-var} (require :parser))
+(local {: parse-string : parse-var} (require :parser))
 
 (fn eval-node [opts ast]
   (eval.eval-node (make-ctx opts) ast))
 
 (fn eval-string [s opts env]
-  (eval.eval-string s (make-ctx opts) env))
+  (eval-node opts (if env
+                      (pick-values 1 (parse-with-env s env))
+                      (parse-string s))))
 
 (fn expand-inline-expr [text opts]
   (eval.expand-inline-expr text (make-ctx opts)))

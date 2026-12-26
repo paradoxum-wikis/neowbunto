@@ -160,18 +160,15 @@
                     (set (. branch-lvls letter) (+ (. branch-lvls letter) 1))))))
           total))))
 
-(fn expr-bindings [ctx ?s]
+(fn expr-bindings [ctx s]
+  ;; bind only what s mentions
+  ;; rows have space-less keys too
   (let [b {}]
     (each [k v (pairs ctx.row)]
-      (when (= (type v) :number)
-        (when (or (not ?s) (?s:find k 1 true))
-          (set (. b k) v))
-        (when (k:find "%s")
-          (let [(stripped) (k:gsub "%s+" "")]
-            (when (or (not ?s) (?s:find stripped 1 true))
-              (set (. b stripped) v))))))
+      (when (and (= (type v) :number) (s:find k 1 true))
+        (set (. b k) v)))
     ;; pin/series ctx.level overrides row Level for #expr
-    (when (or (not ?s) (?s:find "Level" 1 true))
+    (when (s:find "Level" 1 true)
       (set b.Level ctx.level))
     b))
 
@@ -509,14 +506,7 @@
 (set eval-node (fn [ctx node]
                  ((. node-handlers (. node 1)) ctx node)))
 
-(fn eval-string [s ctx var-env]
-  (let [ast (if (and var-env (next var-env))
-                (let [(a _) (parser.parse-with-env s var-env)] a)
-                (parser.parse-string s))]
-    (eval-node ctx ast)))
-
 {:eval-node eval-node
- :eval-string eval-string
  :cache-get cache-get
  :sum-series sum-series
  :sum-total sum-total

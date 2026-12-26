@@ -1,18 +1,18 @@
 ;; table cache build + cache-get
 
-(local {: suite : assert-eq : assert-near : assert-true : make-ctx}
-       (require :test_util))
+(local {: suite
+        : assert-eq
+        : assert-near
+        : assert-true
+        : make-ctx
+        : parse-with-env
+        : parse-tables} (require :test_util))
 
-(local {: parse-table : parse-all-tables} (require :wikitable))
-(local {: build-table-cache
-        : build-page-cache
-        : build-page-cache-from-text
-        : cache-get
-        : rof-bug
-        : scope-page-cache} (require :tablecache))
+(local {: parse-table} (require :wikitable))
+(local {: build-table-cache : build-page-cache : rof-bug : scope-page-cache}
+       (require :tablecache))
 
-(local {: eval-node} (require :eval))
-(local {: parse-with-env} (require :parser))
+(local {: eval-node : cache-get} (require :eval))
 (local {: parse-page-config} (require :config))
 
 (local electroshocker-table "{| class=\"wikitable stats-table\"
@@ -59,8 +59,8 @@ $FNC-ROFBUG$ = Firerate
   (assert-eq (rof-bug 1 0.03) 1.03 "2020 offset")
   (assert-true (> (rof-bug 0.75 nil) 0.75) "modern rounds firerate up-ish")
   (suite "build-table-cache numeric cells (default resolver)")
-  (let [ast (parse-table electroshocker-table {})
-        cache (build-table-cache ast "Level" {})]
+  (let [ast (parse-table electroshocker-table)
+        cache (build-table-cache ast "Level" {:rof-cols {}})]
     (assert-eq (. (cache-get cache 0 "") "Damage") 2 "L0 damage")
     (assert-eq (. (cache-get cache 0 "") "Firerate") 0.75 "L0 firerate")
     (assert-eq (. (cache-get cache 0 "") "Level") 0 "Level field")
@@ -70,20 +70,19 @@ $FNC-ROFBUG$ = Firerate
                "unresolved formula kept")
     (assert-eq (. (cache-get cache 0 "") "TotalPrice") 375 "stripped key"))
   (suite "cache-get branch key form")
-  (let [ast (parse-table "{|\n! Level !! DPS\n|-\n| 2A || 99\n|-\n| 2 || 1\n|}"
-                         {})
-        cache (build-table-cache ast "Level" {})]
+  (let [ast (parse-table "{|\n! Level !! DPS\n|-\n| 2A || 99\n|-\n| 2 || 1\n|}")
+        cache (build-table-cache ast "Level" {:rof-cols {}})]
     (assert-eq (. cache "2A" "DPS") 99 "branch key")
     (assert-eq (. (cache-get cache 2 "A") "DPS") 99 "cache-get level+branch")
     (assert-eq (. (cache-get cache 2 "") "DPS") 1 "trunk level 2"))
   (suite "range index expands to multiple keys")
-  (let [ast (parse-table "{|\n! Level !! Damage\n|-\n| 1-3 || 9\n|}" {})
-        cache (build-table-cache ast "Level" {})]
+  (let [ast (parse-table "{|\n! Level !! Damage\n|-\n| 1-3 || 9\n|}")
+        cache (build-table-cache ast "Level" {:rof-cols {}})]
     (assert-eq (. cache 1 "Damage") 9 "key 1")
     (assert-eq (. cache 2 "Damage") 9 "key 2")
     (assert-eq (. cache 3 "Damage") 9 "key 3"))
   (suite "ROF cols store Header_ROF")
-  (let [ast (parse-table electroshocker-table {})
+  (let [ast (parse-table electroshocker-table)
         cache (build-table-cache ast "Level"
                                  {:rof-cols {"Firerate" true} :rof-offset 0.05})]
     (assert-eq (. (cache-get cache 0 "") "Firerate") 0.75 "norm firerate")
@@ -94,28 +93,14 @@ $FNC-ROFBUG$ = Firerate
 ! Level !! Firerate
 |-
 | 0 || $Firerate2$
-|}" {})
+|}")
         cache (build-table-cache ast "Level"
                                  {:rof-cols {"Firerate" true} :rof-offset 0.05})]
     (assert-eq (. (cache-get cache 0 "") "Firerate_ROF") "$Firerate2$"
                "left for the remote re-eval"))
-  (suite "custom resolve-cell evaluates simple formulas from row")
-  (let [ast (parse-table "{|\n! Level !! Damage !! Firerate !! DPS\n|-\n| 0 || 20 || 1.4 || $DPS$\n|}"
-                         {})
-        env {"DPS" "Damage / Firerate"}
-        resolve (fn [raw _header row _rof?]
-                  (if (raw:match "%$[^%$]+%$")
-                      (let [name (raw:match "%$([^%$]+)%$")
-                            (ast _) (parse-with-env (. env name) env)]
-                        (eval-node {:row row :level 0} ast))
-                      raw))
-        cache (build-table-cache ast "Level" {:resolve-cell resolve})]
-    (assert-near (. (cache-get cache 0 "") "DPS") (/ 20 1.4) 1e-9
-                 "resolved DPS from row"))
   (suite "build-page-cache multi-table + titles")
-  (let [tables (parse-all-tables harvester-page {})
-        page (build-page-cache tables
-                               {:rof-cols {"Firerate" true} :rof-offset nil})]
+  (let [tables (parse-tables harvester-page)
+        page (build-page-cache tables ["" ""] {:rof-cols {"Firerate" true}})]
     (assert-true (not= (. page "Harvester Stats") nil) "harvester named")
     (assert-true (not= (. page "Thorns Stats") nil) "thorns named")
     (assert-true (not= (. page "HarvesterStats") nil) "stripped name")
@@ -126,12 +111,9 @@ $FNC-ROFBUG$ = Firerate
     (assert-eq (. (cache-get (. page "Thorns Stats") 0 "") "Extra") "x"
                "|| header fix"))
   (suite "same title under Regular/PVP keeps both caches")
-  (let [t-reg (parse-table "{| \n! colspan=\"2\" |Sentry Stats\n|-\n! Level !! Damage\n|-\n| 0 || 2\n|}"
-                           {})
-        t-pvp (parse-table "{| \n! colspan=\"2\" |Sentry Stats\n|-\n! Level !! Damage\n|-\n| 0 || 8\n|}"
-                           {})
-        page (build-page-cache [t-reg t-pvp]
-                               {:table-prefixes ["Regular" "PVP"]})
+  (let [t-reg (parse-table "{| \n! colspan=\"2\" |Sentry Stats\n|-\n! Level !! Damage\n|-\n| 0 || 2\n|}")
+        t-pvp (parse-table "{| \n! colspan=\"2\" |Sentry Stats\n|-\n! Level !! Damage\n|-\n| 0 || 8\n|}")
+        page (build-page-cache [t-reg t-pvp] ["Regular" "PVP"] {:rof-cols {}})
         view-r (scope-page-cache page "Regular")
         view-p (scope-page-cache page "PVP")
         view0 (scope-page-cache page "")]
@@ -147,10 +129,9 @@ $FNC-ROFBUG$ = Firerate
                "scope PVP")
     (assert-eq view0 page "empty prefix is identity"))
   (suite "untitled later tab inherits first tab title at the same slot")
-  (let [t-a (parse-table "{| \n! colspan=\"2\" |Warden Stats\n|-\n! Level !! Swingrate\n|-\n| 4 || 0.45\n|}"
-                         {})
-        t-b (parse-table "{| \n! Level !! Swingrate\n|-\n| 4 || 0.5\n|}" {})
-        page (build-page-cache [t-a t-b] {:table-prefixes ["Foo" "Bar"]})
+  (let [t-a (parse-table "{| \n! colspan=\"2\" |Warden Stats\n|-\n! Level !! Swingrate\n|-\n| 4 || 0.45\n|}")
+        t-b (parse-table "{| \n! Level !! Swingrate\n|-\n| 4 || 0.5\n|}")
+        page (build-page-cache [t-a t-b] ["Foo" "Bar"] {:rof-cols {}})
         view-a (scope-page-cache page "Foo")
         view-b (scope-page-cache page "Bar")]
     (assert-eq (. (cache-get (. view-a "Warden Stats") 4 "") "Swingrate") 0.45
@@ -160,13 +141,11 @@ $FNC-ROFBUG$ = Firerate
     (assert-eq (. (cache-get (. page "Warden Stats|Bar") 4 "") "Swingrate") 0.5
                "later tab keyed under inherited title"))
   (suite "pre-tabber table does not steal first-tab titles")
-  (let [t-notes (parse-table "{| \n! colspan=\"2\" |Notes\n|-\n! Level !! Damage\n|-\n| 0 || 1\n|}"
-                             {})
-        t-reg (parse-table "{| \n! colspan=\"2\" |Warden Stats\n|-\n! Level !! Swingrate\n|-\n| 4 || 0.45\n|}"
-                           {})
-        t-pvp (parse-table "{| \n! Level !! Swingrate\n|-\n| 4 || 0.5\n|}" {})
-        page (build-page-cache [t-notes t-reg t-pvp]
-                               {:table-prefixes ["" "Regular" "PVP"]})
+  (let [t-notes (parse-table "{| \n! colspan=\"2\" |Notes\n|-\n! Level !! Damage\n|-\n| 0 || 1\n|}")
+        t-reg (parse-table "{| \n! colspan=\"2\" |Warden Stats\n|-\n! Level !! Swingrate\n|-\n| 4 || 0.45\n|}")
+        t-pvp (parse-table "{| \n! Level !! Swingrate\n|-\n| 4 || 0.5\n|}")
+        page (build-page-cache [t-notes t-reg t-pvp] ["" "Regular" "PVP"]
+                               {:rof-cols {}})
         view-p (scope-page-cache page "PVP")]
     (assert-eq (. (cache-get (. page "Notes") 0 "") "Damage") 1
                "pre-tabber table keeps its own name")
@@ -174,13 +153,14 @@ $FNC-ROFBUG$ = Firerate
                "untitled PVP still inherits Regular")
     (assert-eq (. (cache-get (. page "Warden Stats|PVP") 4 "") "Swingrate") 0.5
                "PVP keyed under Regular title, not Notes"))
-  (suite "build-page-cache-from-text end-to-end")
-  (let [page (build-page-cache-from-text harvester-page {} {})]
+  (suite "build-page-cache end-to-end")
+  (let [page (build-page-cache (parse-tables harvester-page) ["" ""]
+                               {:rof-cols {}})]
     (assert-eq (. (cache-get (. page "Harvester Stats") 1 "") "Firerate") 1.2
                "from text"))
   (suite "eval dotref against built page cache")
-  (let [page (build-page-cache-from-text "{| \n! colspan=\"2\" |Base Stats\n|-\n! Level !! Damage\n|-\n| 0 || 10\n|-\n| 1 || 15\n|}"
-                                         {} {})
+  (let [page (build-page-cache (parse-tables "{| \n! colspan=\"2\" |Base Stats\n|-\n! Level !! Damage\n|-\n| 0 || 10\n|-\n| 1 || 15\n|}")
+                               [""] {:rof-cols {}})
         ctx (make-ctx {:level 1 :table-cache page :row {}})]
     (assert-eq (eval-node ctx [:dotref "Base Stats" "Damage"]) 15
                "dotref via page cache"))
@@ -188,8 +168,8 @@ $FNC-ROFBUG$ = Firerate
   (let [wiki (.. "<var>\n$CE$ = Total Price / DPS\n$DPS$ = Damage / Firerate\n$FNC-COST$ = 375; 200; 700\n</var>\n"
                  electroshocker-table)
         (cfg _) (parse-page-config wiki "")
-        ast (parse-table electroshocker-table {})
-        cache (build-table-cache ast "Level" {})
+        ast (parse-table electroshocker-table)
+        cache (build-table-cache ast "Level" {:rof-cols {}})
         row (cache-get cache 0 "")
         _ (set row.DPS (/ row.Damage row.Firerate))
         env cfg.formula-env

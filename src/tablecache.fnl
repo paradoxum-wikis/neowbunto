@@ -1,19 +1,7 @@
 ;; Level -> row table cache
 
-(local {: parse-level-keys
-        : split-attrs
-        : scrape-number
-        : trim
-        : index-col
-        : parse-all-tables} (require :wikitable))
-
-(fn cache-get [cache level branch]
-  ;; Table.Col lookups hit here by level
-  ;; + optional branch letter
-  (when cache
-    (if (and branch (not= branch ""))
-        (or (. cache (.. (tostring level) branch)) (. cache level))
-        (. cache level))))
+(local {: parse-level-keys : split-attrs : scrape-number : trim : index-col}
+       (require :wikitable))
 
 (fn rof-bug [n offset]
   ;; 2019 / 2020 are fixed offset, not sure how true it is
@@ -38,16 +26,8 @@
   (trim t))
 
 (fn coerce-cell [cell]
-  (or (tonumber cell)
-      (let [text (strip-html (split-attrs cell))]
-        (or (tonumber text) text))))
-
-(fn apply-resolve [resolve-cell raw header row-so-far rof?]
-  (let [v (resolve-cell raw header row-so-far rof?)]
-    (if (= (type v) :number)
-        v
-        (let [cleaned (strip-html (tostring v))]
-          (or (tonumber cleaned) cleaned)))))
+  (or (tonumber cell) (let [text (strip-html (split-attrs cell))]
+                        (or (tonumber text) text))))
 
 (fn set-row-field [row header stripped value]
   (set (. row header) value)
@@ -61,14 +41,10 @@
       [v]
       (parse-level-keys v)))
 
-(fn build-table-cache [table-ast index-col opts]
+(fn build-table-cache [table-ast index-col cfg]
   ;; ROF values live as Header_ROF on the same entry
-  (let [opts (or opts {})
-        resolve-cell opts.resolve-cell
-        rof-cols (or opts.rof-cols {})
-        rof-offset opts.rof-offset
-        rof-fn (or opts.rof-bug rof-bug)
-        headers (or table-ast.headers [])
+  (let [rof-cols cfg.rof-cols
+        headers table-ast.headers
         n-headers (length headers)
         header-keys (icollect [_ header (ipairs headers)]
                       (pick-values 1 (header:gsub "%s+" "")))
@@ -76,28 +52,20 @@
         idx-key (and idx (pick-values 1 (idx:gsub "%s+" "")))
         has-rof (next rof-cols)
         cache {}]
-    (each [_ row (ipairs (or table-ast.rows []))]
+    (each [_ cells (ipairs table-ast.rows)]
       (let [row-norm {}
-            row-rof (and has-rof {})
-            raw-cells (or row.raw-cells [])]
-        (for [i 1 (math.min n-headers (length raw-cells))]
-          (let [raw (. raw-cells i)
-                header (. headers i)
+            row-rof (and has-rof {})]
+        (for [i 1 (math.min n-headers (length cells))]
+          (let [header (. headers i)
                 header-key (. header-keys i)
-                res-norm (if resolve-cell
-                             (apply-resolve resolve-cell raw header row-norm
-                                            false)
-                             (coerce-cell raw))]
+                res-norm (coerce-cell (. cells i))]
             (set-row-field row-norm header header-key res-norm)
             (when has-rof
-              (var rof-val (if resolve-cell
-                               (apply-resolve resolve-cell raw header row-rof
-                                              true)
-                               res-norm))
+              (var rof-val res-norm)
               (when (. rof-cols header)
                 (let [n (scrape-number res-norm)]
                   (when n
-                    (set rof-val (rof-fn n rof-offset)))))
+                    (set rof-val (rof-bug n cfg.rof-offset)))))
               (set-row-field row-rof header header-key rof-val))))
         (let [index-val (when idx
                           (or (. row-norm idx) (. row-norm idx-key)))]
@@ -167,25 +135,21 @@
   (or table-ast.title
       (and fallback-index (.. "Table" (tostring fallback-index))) "Table"))
 
-(fn build-page-cache [tables opts]
+(fn build-page-cache [tables prefixes cfg]
   ;; untitled later tab inherits first tab title at the same slot
-  (let [opts (or opts {})
-        page {}
-        index-overrides opts.index-overrides
-        default-prefix (or opts.prefix "")
-        table-prefixes (or opts.table-prefixes [])
+  (let [page {}
         n-by-pfx {}
         first-titles {}]
     (var first-pfx nil)
-    (each [i table-ast (ipairs (or tables []))]
-      (let [pfx (or (. table-prefixes i) default-prefix "")
+    (each [i table-ast (ipairs tables)]
+      (let [pfx (. prefixes i)
             slot (+ (or (. n-by-pfx pfx) 0) 1)
             t table-ast.title
             name (or (and t (not= t "") t)
                      (and first-pfx (not= pfx first-pfx) (. first-titles slot))
                      (table-name-of table-ast i))
-            idx (index-col table-ast index-overrides)
-            cache (build-table-cache table-ast idx opts)]
+            idx (index-col table-ast cfg.index)
+            cache (build-table-cache table-ast idx cfg)]
         (set (. n-by-pfx pfx) slot)
         ;; "" is notes before the tabber and not a tab as "" is truthy
         (when (and (not first-pfx) (not= pfx ""))
@@ -195,14 +159,7 @@
         (register-cache page name cache pfx)))
     page))
 
-(fn build-page-cache-from-text [content branch-map opts]
-  (build-page-cache (parse-all-tables content (or branch-map {})) opts))
-
-{:cache-get cache-get
- :rof-bug rof-bug
- :coerce-cell coerce-cell
+{:rof-bug rof-bug
  :build-table-cache build-table-cache
  :build-page-cache build-page-cache
- :build-page-cache-from-text build-page-cache-from-text
- :register-cache register-cache
  :scope-page-cache scope-page-cache}

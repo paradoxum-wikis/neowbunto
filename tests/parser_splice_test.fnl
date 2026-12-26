@@ -1,8 +1,13 @@
 ;; $VAR$ text-macro + cycles
 
-(local {: suite : assert-eq : assert-error : assert-true} (require :test_util))
-(local {: parse-with-env : parse-var : parse-var-env : literal-raw?}
-       (require :parser))
+(local {: suite
+        : assert-eq
+        : assert-error
+        : assert-true
+        : parse-with-env
+        : parse-var-env} (require :test_util))
+
+(local {: parse-var : literal-raw?} (require :parser))
 
 (fn run []
   (suite "bare $MDPS$ is text-macro left-assoc without auto-parens")

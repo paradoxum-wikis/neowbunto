@@ -1,8 +1,9 @@
 ;; EXP / Level / TOTAL-EXP via #expr
 
-(local {: suite : assert-eq : assert-true : make-ctx} (require :test_util))
-(local {: parse-var : parse-var-env : mw-expr-body? : extract-mw-expr}
-       (require :parser))
+(local {: suite : assert-eq : assert-true : make-ctx : parse-var-env}
+       (require :test_util))
+
+(local {: parse-var : mw-expr-body? : extract-mw-expr} (require :parser))
 
 (local {: eval-node : sum-total : expr-bindings} (require :eval))
 (local mwexpr (require :mwexpr))
@@ -95,9 +96,11 @@ $R$ = $FNC-RECURSION$
                      "Level already materialized")
         (assert-true (expr:find "1" 1 true) "numeric level in expr"))))
   (suite "expr-bindings: Level from ctx")
-  (let [b (expr-bindings {:level 4 :row {"Damage" 10}})]
+  (let [b (expr-bindings {:level 4 :row {"Damage" 10 "Range" 7}}
+                         "Damage * Level")]
     (assert-eq b.Level 4 "Level")
-    (assert-eq b.Damage 10 "row field"))
+    (assert-eq b.Damage 10 "row field")
+    (assert-eq b.Range nil "not in the body"))
   (suite "TOTAL-EXP series matches Scout Levels table")
   ;; Scout Levels TE: L0=0, L1=50, L2=104, L3=163, L4=227
   (let [env {"EXP" EXP-RAW "TE" "$FNC-TOTAL-EXP$"}

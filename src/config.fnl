@@ -209,13 +209,6 @@
       (set (. cols c) true))
     (values cols offset)))
 
-(fn collect-fse [vars]
-  (collect [k v (pairs vars)]
-    (let [name (strip-var-key k)
-          rest (name:match "^FSE%-(.+)$")]
-      (when rest
-        (values rest v)))))
-
 (fn formula-env [vars]
   ;; FNC/FSE should stay out
   ;; TOTAL* are eval intrinsics and not arithmetic formulas
@@ -226,21 +219,18 @@
 
 (fn build-config [vars prefix]
   (let [prefix (or prefix "")
-        cost-key (get-var-key vars prefix "COST")
         schema-key (get-var-key vars prefix "SCHEMA")
         index-key (get-var-key vars prefix "INDEX")
         (rof-cols rof-offset) (parse-rofbug vars)
         schema (parse-schema (. vars schema-key))]
     {:vars vars
      :prefix prefix
-     :costs (parse-number-list (or (. vars cost-key) ""))
-     :cost-key cost-key
+     :costs (parse-number-list (or (. vars (get-var-key vars prefix "COST")) ""))
      :schema schema
      :branch-map (build-branch-map vars prefix)
      :index (parse-index-overrides (. vars index-key))
      :rof-cols rof-cols
      :rof-offset rof-offset
-     :fse (collect-fse vars)
      :formula-env (formula-env vars)}))
 
 (fn parse-page-config [text prefix]
@@ -248,23 +238,15 @@
         cfg (build-config vars prefix)]
     (values cfg is-fse)))
 
-{:trim trim
- :split-semi split-semi
- :split-lines split-lines
- :strip-var-key strip-var-key
- :dollar-key dollar-key
+{:split-semi split-semi
  :config-name? config-name?
- :formula-name? formula-name?
  :parse-vars parse-vars
  :get-var-key get-var-key
  :get-array-var-key get-array-var-key
  :is-numeric-array-body is-numeric-array-body
  :parse-number-list parse-number-list
- :parse-string-list parse-string-list
  :parse-schema parse-schema
  :build-branch-map build-branch-map
- :parse-index-overrides parse-index-overrides
- :parse-rofbug parse-rofbug
  :formula-env formula-env
  :build-config build-config
  :parse-page-config parse-page-config}

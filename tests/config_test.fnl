@@ -1,7 +1,12 @@
 ;; FNC/FSE config + TOTAL* wiring
 
-(local {: suite : assert-eq : assert-true : assert-error : make-ctx}
-       (require :test_util))
+(local {: suite
+        : assert-eq
+        : assert-true
+        : assert-error
+        : make-ctx
+        : parse-with-env
+        : parse-var-env} (require :test_util))
 
 (local {: parse-vars
         : build-config
@@ -15,7 +20,6 @@
         : config-name?} (require :config))
 
 (local {: eval-node : sum-total} (require :eval))
-(local {: parse-with-env : parse-var-env} (require :parser))
 
 (local electroshocker-var "<var>
 $DPS$ = Damage / Firerate
@@ -80,7 +84,7 @@ $FSE-DETECTION$ = 3; ; 0
     (assert-eq cfg.schema nil "no schema")
     (assert-eq (. cfg.rof-cols "Firerate") true "rof col")
     (assert-eq cfg.rof-offset nil "modern rof no fixed offset"))
-  (suite "build-config schema branch map index fse")
+  (suite "build-config schema branch map index")
   (let [(vars is-fse) (parse-vars branched-var)
         cfg (build-config vars "")]
     (assert-true is-fse "has FSE")
@@ -88,8 +92,6 @@ $FSE-DETECTION$ = 3; ; 0
     (assert-eq (. cfg.branch-map "Top Path Stats") "A" "branch A")
     (assert-eq (. cfg.branch-map "Bottom Path Stats") "B" "branch B")
     (assert-eq (. cfg.index 1) {:table "Sentry Stats" :col "Level"} "INDEX")
-    (assert-eq (. cfg.fse "CATEGORY") "Golden Perks" "FSE category")
-    (assert-eq (. cfg.fse "DETECTION") "3; ; 0" "FSE detection raw")
     (assert-eq cfg.costs [100 200 50 60 70 80] "branched costs"))
   (suite "PVP prefix COST fallback")
   (let [vars {"$FNC-COST$" "1; 2; 3" "$FNC-PVP-COST$" "10; 20; 30"}]

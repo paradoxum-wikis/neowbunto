@@ -1,4 +1,7 @@
-;; assertion helpers for unit suites
+;; assertion / ctx / parse helpers for unit suites
+
+(local parser (require :parser))
+(local {: find-table-spans : parse-table} (require :wikitable))
 
 (var passed 0)
 (var failed 0)
@@ -111,6 +114,21 @@
         (set (. ctx k) v)))
     ctx))
 
+(fn parse-with-env [s env]
+  (let [cache {}]
+    (values (parser.parse-formula s env cache []) cache)))
+
+(fn parse-var-env [env]
+  (let [cache {}]
+    (each [name _ (pairs env)]
+      (when (not (parser.config-varref? name))
+        (parser.parse-var name env cache [])))
+    cache))
+
+(fn parse-tables [content]
+  (icollect [_ span (ipairs (find-table-spans content))]
+    (parse-table span.text)))
+
 (fn summary []
   (print (.. "\n" passed " passed, " failed " failed"))
   (when (> failed 0)
@@ -123,5 +141,8 @@
  :assert-near assert-near
  :assert-error assert-error
  :make-ctx make-ctx
+ :parse-with-env parse-with-env
+ :parse-var-env parse-var-env
+ :parse-tables parse-tables
  :summary summary
  :deep-eq? deep-eq?}

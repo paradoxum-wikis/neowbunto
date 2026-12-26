@@ -307,30 +307,12 @@
                                      [:soft-ident (. (. tokens 1) :value)]
                                      ast))))))))))))
 
-(fn parse-with-env [s var-env]
-  (let [parse-cache {}
-        parsing-stack []
-        ast (parse-formula s var-env parse-cache parsing-stack)]
-    (values ast parse-cache)))
-
-(fn parse-var-env [var-env]
-  (let [parse-cache {}
-        parsing-stack []]
-    (each [name _ (pairs var-env)]
-      (when (and (not (config-varref? name)) (= (. parse-cache name) nil))
-        (parse-var name var-env parse-cache parsing-stack)))
-    parse-cache))
-
 {:parse parse
  :parse-string parse-string
  :parse-formula parse-formula
  :parse-var parse-var
- :parse-with-env parse-with-env
- :parse-var-env parse-var-env
  :parse-pin-parts parse-pin-parts
  :literal-raw? literal-raw?
  :mw-expr-body? mw-expr-body?
  :extract-mw-expr extract-mw-expr
- :wikitext-body? wikitext-body?
- :config-varref? config-varref?
- :parse-additive parse-additive}
+ :config-varref? config-varref?}

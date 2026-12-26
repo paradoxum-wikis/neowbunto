@@ -93,14 +93,6 @@
     (set h (pick-values 1 (h:gsub "%$[^%$]+%$" ""))))
   (trim h))
 
-(fn strip-cell-refs [cell]
-  (var c (trim cell))
-  (when (find c "<" 1 true)
-    (set c (pick-values 1 (c:gsub "<ref[^>]*>.-</ref>" "")))
-    (set c (pick-values 1 (c:gsub "<ref[^>]*/>" "")))
-    (set c (trim c)))
-  c)
-
 (fn title-line? [t]
   (and (= (byte t 1) 33) (: (lower t) :find "colspan" 1 true)))
 
@@ -136,43 +128,23 @@
     (when name (clean-header-text name))))
 
 (fn detect-branch [title branch-map]
-  (if (or (not branch-map) (not title) (= title ""))
-      ""
-      (or (. branch-map title) (. branch-map (title:gsub "%s+" "")) "")))
+  (or (and title (or (. branch-map title) (. branch-map (title:gsub "%s+" ""))))
+      ""))
 
-(fn parse-table [tbl-text branch-map ?cache-only]
+(fn parse-table [tbl-text]
   ;; structure without $VAR$ eval
   ;; rows share arrays with line-cells (process-table reuses them)
   ;; so never write into either
-  (let [branch-map (or branch-map {})
-        headers []
+  (let [headers []
         rows []
         line-cells []]
     (var title nil)
-    (var branch "")
     (var pending-cells nil)
 
     (fn flush-row []
       (when pending-cells
-        (let [raw-cells pending-cells]
-          (if ?cache-only
-              ;; page-cache path need not cleaned cells or by-header
-              (table.insert rows {:raw-cells raw-cells})
-              (let [cells (icollect [_ c (ipairs raw-cells)]
-                            (strip-cell-refs c))
-                    by-header {}
-                    n (math.min (length headers) (length raw-cells))]
-                (for [i 1 n]
-                  (let [h (. headers i)
-                        (h-stripped) (h:gsub "%s+" "")]
-                    (set (. by-header h) (. raw-cells i))
-                    (set (. by-header h-stripped) (. raw-cells i))))
-                (table.insert rows
-                              {:raw-cells raw-cells
-                               :cells cells
-                               :by-header by-header
-                               :level-raw (and (> (length cells) 0) (. cells 1))})))
-          (set pending-cells nil))))
+        (table.insert rows pending-cells)
+        (set pending-cells nil)))
 
     ;; \n? yields a trailing "" line, a no-op
     (each [line (tbl-text:gmatch "([^\n]*)\n?")]
@@ -181,9 +153,7 @@
             b (byte t 1)]
         (if (= b 33)
             (if (title-line? t)
-                (do
-                  (set title (extract-title t))
-                  (set branch (detect-branch title branch-map)))
+                (set title (extract-title t))
                 (let [hs (split-header-cells t)]
                   (table.insert line-cells hs)
                   (each [_ h (ipairs hs)]
@@ -205,12 +175,7 @@
                           (set pending-cells merged))
                         (set pending-cells cells))))))))
     (flush-row)
-    {:title title
-     :branch branch
-     :headers headers
-     :rows rows
-     :source tbl-text
-     :line-cells line-cells}))
+    {:title title :headers headers :rows rows :line-cells line-cells}))
 
 (fn find-table-spans [content]
   (let [out []
@@ -236,14 +201,6 @@
                     (set i (+ stop 1))))))))
     out))
 
-(fn find-table-blocks [content]
-  (icollect [_ span (ipairs (find-table-spans content))]
-    span.text))
-
-(fn parse-all-tables [content branch-map]
-  (icollect [_ span (ipairs (find-table-spans content))]
-    (parse-table span.text branch-map)))
-
 (fn index-col [table-ast index-overrides]
   (let [headers table-ast.headers
         title table-ast.title]
@@ -256,25 +213,15 @@
           (set col ov.col))))
     col))
 
-(fn row-level-keys [row index-header]
-  (let [raw (or (and index-header (. row.by-header index-header)) row.level-raw
-                "")]
-    (parse-level-keys raw)))
-
 {:trim trim
  :split-attrs split-attrs
  :scrape-number scrape-number
  :parse-level-keys parse-level-keys
  :clean-header-text clean-header-text
- :strip-cell-refs strip-cell-refs
  :split-header-cells split-header-cells
  :split-row-cells split-row-cells
  :title-line? title-line?
- :extract-title extract-title
  :detect-branch detect-branch
  :parse-table parse-table
  :find-table-spans find-table-spans
- :find-table-blocks find-table-blocks
- :parse-all-tables parse-all-tables
- :index-col index-col
- :row-level-keys row-level-keys}
+ :index-col index-col}
