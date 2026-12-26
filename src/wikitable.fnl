@@ -159,6 +159,8 @@
                   (flush-row)
                   (= b2 125)
                   (flush-row)
+                  ;; |+ is the caption and not a cell
+                  (not= b2 43)
                   (let [cells (split-row-cells t)]
                     (table.insert line-cells cells)
                     (if pending-cells

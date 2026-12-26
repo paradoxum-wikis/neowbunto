@@ -12,6 +12,7 @@
         : fmt} (require :render))
 
 (local {: parse-page-config} (require :config))
+(local {: parse-table} (require :wikitable))
 
 (fn first-leftover-var [s]
   ;; catches $DPSGUN$ still sitting in footnotes
@@ -907,6 +908,25 @@ $WIKI$ = {{#expr:Boosts.4x Boost DPS * 2}}
 | 1 || 20 || $SUM$ || $WIKI$
 |}" (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "|1||20||21||40\n" 1 true) "formula and #expr"))
+  (suite "caption is not a row")
+  (let [out (render-page "<var>
+$N$ = 7
+$COST$ = 50; 60
+$RC$ = $FNC-RECURSION$
+</var>
+{|
+|+ $N$ guns
+! Name !! Level !! Cost
+|+ again
+| a$RC$ || || $COST$
+|-
+| $RC$ || || $COST$
+|}" (mw._makeFrame) {:seed 1})]
+    (assert-true (out:find "{|\n|+ 7 guns\n!" 1 true) "caption is kept")
+    (assert-true (out:find "\n|+ again\n|a||||50\n|-\n|a||||60\n" 1 true)
+                 "the first row is level 0"))
+  (let [{: rows} (parse-table "{|\n! Level !! A\n|+ b\n| 0 || 5\n|}")]
+    (assert-eq rows [["0" "5"]] "nor in the table cache"))
   (suite "TOTAL of a formula follows the tab")
   (let [tbl "{|
 ! Level !! Total

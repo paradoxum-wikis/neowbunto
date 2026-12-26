@@ -302,8 +302,8 @@
     (each [line (each-line tbl)]
       ;; split-row-cells trims the cells
       (let [t (if (. ws-byte (byte line 1)) (trim line) line)
-            b (byte t 1)]
-        (if (and (= b 124) (= (byte t 2) 45))
+            (b b2) (byte t 1 2)]
+        (if (and (= b 124) (= b2 45))
             (do
               (set col-idx 1)
               (clear-row! row-norm)
@@ -314,7 +314,7 @@
                 (when ctx-r
                   (set row-rof.Level level)))
               (table.insert out line))
-            (and (= b 124) (not= (byte t 2) 125))
+            (and (= b 124) (not= b2 125) (not= b2 43))
             (do
               (set li (+ li 1))
               (local cells (. line-cells li))
