@@ -380,7 +380,7 @@
   (let [env {"COST" "100; 200; 300"}
         cache (parse-var-env env)
         ctx {:level 0 :branch "" :formula-env env :parse-cache cache}]
-    (assert-eq (. cache "COST") [:array "100; 200; 300"] "COST parses as array")
+    (assert-eq (. cache "COST") [:array [100 200 300]] "COST parses as array")
     (assert-eq (eval-node ctx (. cache "COST")) 100 "L0")
     (set ctx.level 1)
     (assert-eq (eval-node ctx (. cache "COST")) 200 "L1")

@@ -246,6 +246,7 @@
      :level 0
      :branch ""
      :ident-stack {}
+     :series {}
      :vars vars
      :prefix prefix
      :formula-env cfg.formula-env

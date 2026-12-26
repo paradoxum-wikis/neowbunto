@@ -95,6 +95,12 @@
   (when (= (byte base 1) 70)
     (base:match "^FNC%-TOTAL%-(.+)$")))
 
+(fn array-node [raw]
+  ;; split once here as eval picks one per cell
+  [:array
+   (icollect [_ el (ipairs (config.split-semi raw))]
+     (or (tonumber (pick-values 1 (el:gsub "," ""))) el))])
+
 (var expand-varref nil)
 (var parse-formula nil)
 (var parse-var nil)
@@ -147,7 +153,7 @@
                                    (error (.. "undefined variable: $" name "$")))
                                  (if (raw:find ";" 1 true)
                                      (let [ast (if (config.is-numeric-array-body raw)
-                                                   [:array raw]
+                                                   (array-node raw)
                                                    [:literal raw])]
                                        (set (. parse-cache name) ast)
                                        ast)
@@ -175,7 +181,7 @@
                              [:varref base]
                              ;; pin on a ';' list always indexes even when mixed
                              (and pin-lvl raw (raw:find ";" 1 true))
-                             [:array raw]
+                             (array-node raw)
                              ;; $Base Stats.Damage@3$
                              (and pin-lvl (not raw) (base:find "." 1 true))
                              (parse-formula base var-env parse-cache

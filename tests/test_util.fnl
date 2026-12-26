@@ -97,6 +97,7 @@
              :level 0
              :branch ""
              :ident-stack {}
+             :series {}
              :vars {}
              :prefix ""
              :formula-env {}

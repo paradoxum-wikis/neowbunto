@@ -409,16 +409,23 @@
     total))
 
 (fn sum-total [ctx name]
-  (let [key (config.get-array-var-key ctx.vars ctx.prefix name)
-        raw (or (. ctx.vars key) "")]
-    (if (config.is-numeric-array-body raw)
-        (sum-series (config.parse-number-list raw) ctx.level ctx.branch
-                    ctx.schema)
-        (not (raw:find "%S"))
-        (error (.. "eval: $FNC-TOTAL-" name
-                   "$ has no numeric series or formula at " key))
-        ;; $PVP-EXP$ on PVP tab instead of $EXP$
-        (sum-formula-series ctx (key:sub 2 -2)))))
+  ;; number list or name of formula to sum
+  (var series (. ctx.series name))
+  (when (not series)
+    (let [key (config.get-array-var-key ctx.vars ctx.prefix name)
+          raw (or (. ctx.vars key) "")]
+      (set series
+           (if (config.is-numeric-array-body raw)
+               (config.parse-number-list raw)
+               (raw:find "%S")
+               ;; $PVP-EXP$ on PVP tab instead of $EXP$
+               (key:sub 2 -2)
+               (error (.. "eval: $FNC-TOTAL-" name
+                          "$ has no numeric series or formula at " key))))
+      (set (. ctx.series name) series)))
+  (if (= (type series) :table)
+      (sum-series series ctx.level ctx.branch ctx.schema)
+      (sum-formula-series ctx series)))
 
 (fn binop [op lv rv]
   (case op
@@ -481,16 +488,10 @@
     :total (sum-total ctx (. node 3))
     _ (error (.. "eval: unknown intrinsic " (tostring (. node 2))))))
 
-(fn node-handlers.array [ctx node]
-  (let [raw (. node 2)
-        parts (config.split-semi raw)
-        idx (array-index ctx.level ctx.branch ctx.schema)]
-    (when (or (not idx) (< idx 1) (> idx (length parts)))
+(fn node-handlers.array [ctx [_ elements]]
+  (or (. elements (array-index ctx.level ctx.branch ctx.schema))
       (error (.. "eval: array index out of range at level "
-                 (tostring ctx.level))))
-    (let [el (or (. parts idx) "")
-          n (tonumber (pick-values 1 (el:gsub "," "")))]
-      (if (not= n nil) n el))))
+                 (tostring ctx.level)))))
 
 (fn node-handlers.literal [_ctx node]
   (. node 2))
