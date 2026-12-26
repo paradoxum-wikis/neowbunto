@@ -499,6 +499,37 @@ $FNC-INDEX$ = Units.Unlock
 |}
 </tabber>" (mw._makeFrame) {})]
     (assert-true (out:find "Got\n|-\n|1||30" 1 true) "PVP Units by Unlock"))
+  (suite "tables outside of any tab and {{Tabber}} on its own")
+  (let [vars "<var>
+$TP$ = $FNC-TOTAL-COST$
+$COST$ = 1; 2
+$PVP-COST$ = 10; 20
+</var>
+"
+        tbl "{|
+! Level !! Total
+|-
+| 1 || $TP$
+|}
+"
+        totals (fn [body]
+                 (icollect [n (: (render-page (.. vars body) (mw._makeFrame) {})
+                                 :gmatch "|1||(%d+)")]
+                   n))]
+    (assert-eq (totals (.. tbl "</tabber>
+<tabber>
+|-|Regular =
+" tbl "|-|PVP =
+" tbl "</tabber>
+</tabber>")) ["3" "3" "30"] "before the tabber and a stray end")
+    (assert-eq (totals (.. "{{Tabber
+|Regular
+|
+" tbl "|PVP
+|
+<div>
+" tbl "</div>
+}}")) ["3" "30"] "{{Tabber}} on its own"))
   (suite "<tabber> inside of {{Tabber}} keeps the outer tab")
   (let [tab (fn [spikes]
               (.. "|<tabber>
