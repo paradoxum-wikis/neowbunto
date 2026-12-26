@@ -193,8 +193,7 @@ $DPS$ = 1 + VAR
 </var>
 $DPS$"
         out (render-page wiki nil {})]
-    (assert-true (out:find "$DPS$" 1 true) "leftover $DPS$")
-    (assert-true (not (out:find "2" 1 true)) "not silently 2"))
+    (assert-eq out "1 + VAR" "shows what it holds"))
   (suite "$DPS$ = 1 + $VAR$ still expands")
   (let [wiki "<var>
 $VAR$ = 1
@@ -946,6 +945,28 @@ $TE$ = $FNC-TOTAL-EXP$
 </tabber>") (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "|3||6\n" 1 true) "Regular sums $EXP$")
     (assert-true (out:find "|3||600\n" 1 true) "PVP sums $PVP-EXP$"))
+  (suite "failed variable shows its text unless the page is strict")
+  (let [page (fn [vars cell]
+               (render-page (.. "<var>\n$BG$ = rgba(0, 0, 0)\n$ICON$ = [[File:A.png]]\n$S$ = <b style=\"color: red\">\n"
+                                vars
+                                "\n</var>\n{|\n! Level !! $BG$ !! Damage\n|-\n| 0 || "
+                                cell " || 2\n|}")
+                            (mw._makeFrame) {:seed 1}))
+        header "{|\n! Level !! rgba(0, 0, 0) !! Damage\n|-\n|0||"]
+    (each [body shown (pairs {"Slows (30%)" "Slows (30%)"
+                              "Offense - Defense" "Offense - Defense"
+                              "N/A" "N/A"
+                              "(Level / 2" "(Level / 2"
+                              "$ICON$ $S$ Hidden Detection" "[[File:A.png]] <b style=\"color: red\"> Hidden Detection"
+                              "{{#expr:1 / 0}}" "$X$"
+                              "Level + 1" "1"})]
+      (assert-eq (page (.. "$X$ = " body) "$X$") (.. header shown "||2\n|}")
+                 body))
+    (assert-eq (page "$X$ = N/A" "$X$ $NOPE$") (.. header "N/A $NOPE$||2\n|}")
+               "undefined stays raw")
+    (each [_ line (ipairs ["$FNC-STRICT$ =" "$FNC-STRICT$ = false"])]
+      (assert-eq (page (.. line "\n$X$ = Slows (30%)") "$X$")
+                 "{|\n! Level !! $BG$ !! Damage\n|-\n|0||$X$||2\n|}" line)))
   (suite "bad $FNC-COST$ does not take the page down")
   (assert-eq (render-page "<var>\n$FNC-COST$ = 100; abc\n</var>\n{|\n! Level !! T !! X\n|-\n| 0 || $FNC-TOTALPRICE$ || {{#expr:1 + 1}}\n|}"
                           (mw._makeFrame) {:seed 1})

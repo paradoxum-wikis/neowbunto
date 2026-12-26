@@ -113,8 +113,8 @@ $ROFBUG$ = Firerate
                              10)]
     (assert-eq (. tables 1 :headers 2) "Boost 0.33" "text")
     (assert-eq (. tables 1 :rows 1 3) "10" "Table.Col"))
-  (suite "failed names stay raw")
-  (let [page (table-page "$DPS$ = Firerat * 2\n$FNC-COST$ = 1"
+  (suite "failed names stay raw on a strict page")
+  (let [page (table-page "$FNC-STRICT$ =\n$DPS$ = Firerat * 2\n$FNC-COST$ = 1"
                          "Level !! Damage !! DPS$HREF$"
                          "3 || $DPS$ || {{Money|$DPS$}} $FNC-COST$ $5")
         {: tables : warnings} (evaluate (.. page "\n$FREE$"))]

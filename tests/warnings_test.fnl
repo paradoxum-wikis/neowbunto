@@ -62,6 +62,14 @@
              ["'''Neowbunto''': $A$: missing closing ')'"
               "'''Neowbunto''': $B$: missing closing ')'"]
              "same reason twice")
+  (suite "text outside of rows is quiet unless the page is strict")
+  (let [vars "$BG$ = rgba(0, 0, 0)\n$ROLE$ = Offense - Defense"
+        body "\n</var>\n{|\n! $BG$ $ROLE$\n|}\n$ROLE$"]
+    (assert-eq (warnings-of (.. "<var>\n" vars body)) [] "lax")
+    (assert-eq (warnings-of (.. "<var>\n$FNC-STRICT$ =\n" vars body))
+               ["'''Neowbunto''': $BG$ at level 0 in an untitled table: unexpected token type=lparen"
+                "'''Neowbunto''': $ROLE$ at level 0 in an untitled table: unresolved identifier 'Offense'"]
+               "strict"))
   (suite "bad cost list is named")
   (assert-eq (warnings-of (page "$FNC-COST$ = 100; abc"
                                 "|-\n| 0 || 5 || $FNC-TOTALPRICE$\n"))

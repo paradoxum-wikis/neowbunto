@@ -29,7 +29,7 @@
         (set pos (and nl (+ nl 1)))
         line))))
 
-;; $VAR$ names left raw on this page
+;; $VAR$ names that warned on this page
 (var failed {})
 
 (fn warn! [name reason ctx]
@@ -153,8 +153,17 @@
         res
         ;; "Module:Neowbunto:1: eval: division by zero" -> "division by zero"
         (let [(msg) (res:gsub "^[^\n']-:%d+: " "")
-              (reason) (msg:gsub "^%l+: " "")]
-          (warn! name reason ctx)))))
+              (reason) (msg:gsub "^%l+: " "")
+              body (. ctx.formula-env name)
+              ;; variables are macros so a failed one still pastes its text
+              ;; but lists and #expr hold none
+              paste? (and body (not (. ctx.vars "$FNC-STRICT$"))
+                          (not (body:find ";" 1 true))
+                          (not (parser.mw-expr-body? body)))]
+          ;; no row to calculate from so $BG$ = rgba(0, 0, 0) is just text
+          (when (not (and paste? (= (next ctx.row) nil)))
+            (warn! name reason ctx))
+          (when paste? body)))))
 
 (fn gsub-dollars [s env f]
   ;; gsub "%$([^%$]+)%$" by hand
