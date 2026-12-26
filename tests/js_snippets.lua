@@ -253,6 +253,18 @@ return {
 			show(seen[h.self()]) show(h.self().text)
 		]=] },
 	},
+	edge = [[
+		local function evaluate(text, digits)
+			local cells = { text, tostring(digits), tostring(#text) }
+			local sparse = {} sparse[0] = "zero" sparse[1] = "one"
+			local cleared = { a = 1 } cleared.a = nil
+			return {
+				tables = { { title = "", headers = { "a", "b" }, rows = { cells, {} }, rof = nil } },
+				warnings = {}, sparse = sparse, cleared = cleared,
+			}
+		end
+		return { evaluate = evaluate, ["two-results"] = function() return ("ab"):gsub("a", "b") end, fails = function() error("caf\195\169") end }
+	]],
 	rejected = {
 		{ "goto", "goto done ::done::" },
 		{ "repeat", "repeat until true" },

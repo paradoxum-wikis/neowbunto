@@ -88,6 +88,28 @@ for (const [name, run] of Object.entries(thrown)) {
 	if (!error) fail(name, "    did not throw past pcall");
 }
 
+const edge = (await load("edge"))(mw);
+const equal = (name, got, expected) => {
+	const json = JSON.stringify(got);
+	if (json !== JSON.stringify(expected)) fail(name, "    got " + json);
+};
+equal("nested tables", edge.evaluate("é", 2), {
+	tables: [{ title: "", headers: ["a", "b"], rows: [["é", "2", "2"], []] }],
+	warnings: [],
+	sparse: { 0: "zero", 1: "one" },
+	cleared: [],
+});
+equal("one result", edge["two-results"](), "bb");
+try {
+	edge.fails();
+} catch (error) {
+	equal(
+		"uncaught error",
+		[error instanceof Error, error.message],
+		[true, "Module:Neowbunto:1: café"],
+	);
+}
+
 const { eval: expr } = (await load("mwexpr"))(mw);
 const { heeho } = (await load("engine"))(mw);
 const pages = compare("pages.txt", (path) =>

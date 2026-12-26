@@ -208,6 +208,9 @@ end
 util.write(dir .. "thrown.lua", "return {\n" .. table.concat(source, ",\n") .. "\n}\n")
 build("thrown")
 
+util.write(dir .. "edge.lua", snippets.edge)
+build("edge")
+
 for _, snippet in ipairs(snippets.rejected) do
 	local ok, err = pcall(compile, "\n" .. snippet[2], "bad.lua", runtime)
 	local first = tostring(err):match("[^\n]*")
