@@ -507,6 +507,30 @@ $X$ = Gun Stats.DPS2 + 0
     (assert-true (out:find "|0||30
 " 1 true) "Gun Stats.DPS2 = 30")
     (assert-no-leftover-vars out "DPS2 Table.Col"))
+  (suite "first cell starting with - or + is not glued to the pipe")
+  (let [wiki "<var>
+$NEG$ = 0 - 5
+</var>
+{| class=\"wikitable\"
+! Level !! Damage
+|-
+| 0
+| -5
+|-
+| 1
+| -
+|-
+| 2
+| +5%
+|-
+| 3
+| $NEG$
+|}"
+        out (render-page wiki nil {:seed 1})]
+    (assert-true (out:find "|0\n| -5\n" 1 true) "negative")
+    (assert-true (out:find "|1\n| -\n" 1 true) "dash")
+    (assert-true (out:find "|2\n| +5%\n" 1 true) "plus")
+    (assert-true (out:find "|3\n| -5\n" 1 true) "computed negative"))
   true)
 
 {:run run}

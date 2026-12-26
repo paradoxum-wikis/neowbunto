@@ -467,8 +467,9 @@
                                             (tostring v-rof))))
                       (set (. outc ci) v-norm))
                   (set col-idx (+ col-idx 1))))
-              (table.insert out
-                            (.. "|" (table.concat outc "||" 1 (length cells)))))
+              (let [row (table.concat outc "||" 1 (length cells))]
+                ;; glued |- |+ |} are row / caption / end instead of cell
+                (table.insert out (.. (if (row:find "^[-+}]") "| " "|") row))))
             (table.insert out line))))
     (table.concat out "\n")))
 
