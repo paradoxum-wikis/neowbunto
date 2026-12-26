@@ -506,13 +506,8 @@
   (error (.. "eval: unspliced $VAR$ left in tree: $" (. node 2)
              "$ (config keys are not formula-evaluable)")))
 
-(set eval-node
-     (fn [ctx node]
-       (let [tag (and (= (type node) :table) (. node 1))
-             h (and tag (. node-handlers tag))]
-         (if h
-             (h ctx node)
-             (error (.. "eval: unhandled node tag " (tostring tag)))))))
+(set eval-node (fn [ctx node]
+                 ((. node-handlers (. node 1)) ctx node)))
 
 (fn eval-string [s ctx var-env]
   (let [ast (if (and var-env (next var-env))
