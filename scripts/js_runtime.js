@@ -420,21 +420,22 @@ function regExp(pattern) {
 		)
 			source += pattern[i++];
 	}
-	const compiled = new RegExp(
-		source,
-		(anchored ? "y" : "g") + (positions.length ? "d" : ""),
-	);
-	compiled.positions = positions.length ? positions : null;
+	const flags = (anchored ? "y" : "g") + (positions.length ? "d" : "");
+	// engines slow a RegExp down once it has a property of its own
+	const compiled = {
+		re: new RegExp(source, flags),
+		positions: positions.length ? positions : null,
+	};
 	patterns.set(pattern, compiled);
 	return compiled;
 }
 
-function execute(re, s, from) {
+function execute({ re, positions }, s, from) {
 	re.lastIndex = from;
 	const match = re.exec(s);
 	// () captures where it is
-	if (match && re.positions)
-		for (const n of re.positions) match[n] = match.indices[n][0] + 1;
+	if (match && positions)
+		for (const n of positions) match[n] = match.indices[n][0] + 1;
 	return match;
 }
 
@@ -483,12 +484,13 @@ function string_match(s, pattern, init) {
 
 function string_gmatch(s, pattern) {
 	s = string(s);
-	const re = regExp(string(pattern));
+	const compiled = regExp(string(pattern));
+	const { re } = compiled;
 	if (re.sticky) unsupported("^ in gmatch");
 	let at = 0;
 	return () => {
 		// the loop body may use the same pattern
-		const match = execute(re, s, at);
+		const match = execute(compiled, s, at);
 		if (match) at = re.lastIndex + (match[0] === "" ? 1 : 0);
 		return captured(match);
 	};
@@ -522,8 +524,8 @@ function replacer(replacement) {
 }
 
 function gsubRegExp(pattern) {
-	const re = regExp(string(pattern));
-	if (re.positions) unsupported("() in gsub");
+	const { re, positions } = regExp(string(pattern));
+	if (positions) unsupported("() in gsub");
 	re.lastIndex = 0;
 	return re;
 }
