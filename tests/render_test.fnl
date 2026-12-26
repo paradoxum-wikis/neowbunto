@@ -864,6 +864,35 @@ $Stats.Damage@1$" (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "||10||2||5\n" 1 true) "level 0")
     (assert-true (out:find "||30||2||15\n" 1 true) "level 1")
     (assert-true (out:find "\n30$") "Stats.Damage@1"))
+  (suite "Table.Col finds headers made of variables")
+  (let [out (render-page "<var>
+$B1$ = 4
+$B2$ = $Counts.Amount@1$
+$SUM$ = Boosts.DPS x4 + Boosts.DPS x9
+$WIKI$ = {{#expr:Boosts.DPS x4 * 2}}
+$REF$ = <ref>note</ref>
+</var>
+{|
+! Level !! Sum !! Wiki
+|-
+| 1 || $SUM$ || $WIKI$
+|}
+{|
+! colspan=\"3\" | Boosts
+|-
+! Level !! DPS x$B1$$REF$ !! DPS x$B2$
+|-
+| 1 || 20 || 45
+|}
+{|
+! colspan=\"2\" | Counts
+|-
+! Level !! Amount
+|-
+| 1 || 9
+|}" (mw._makeFrame) {:seed 1})]
+    (assert-true (out:find "|1||65||40\n" 1 true)
+                 "tables above and below and a name from a third table"))
   (suite "TOTAL of a formula follows the tab")
   (let [tbl "{|
 ! Level !! Total

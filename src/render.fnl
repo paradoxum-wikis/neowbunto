@@ -251,34 +251,47 @@
     (set (. row k) nil))
   row)
 
+(fn enter-table! [ctx parsed row]
+  ;; no Level column means level 0 like free text
+  (set ctx.level 0)
+  (set ctx.row row)
+  (set ctx.branch (wikitable.detect-branch parsed.title ctx.branch-map))
+  (set ctx.where (if parsed.title
+                     (.. " in \"" parsed.title "\"")
+                     " in an untitled table")))
+
+(fn name-headers! [parsed ctx cfg]
+  ;; $B1$x Boost may read other tables so their cache comes first
+  (var renamed false)
+  (each [i cell (ipairs parsed.header-cells)]
+    (when (find cell "$" 1 true)
+      (let [h (wikitable.clean-header-text (expand-dollars cell ctx))]
+        (when (not= h (. parsed.headers i))
+          (set (. parsed.headers i) h)
+          (set renamed true)))))
+  (when renamed
+    (tablecache.build-table-cache parsed parsed.index-col cfg)))
+
 (fn process-table [tbl parsed ctx-n ctx-r cfg builder rc-names]
   ;; ctx-r reads ROF bugged values
   ;; and is nil without ROFBUG
-  (let [headers []
-        header-keys []
+  (let [{: headers : header-keys : line-cells} parsed
         out []
         recursion {}
-        line-cells parsed.line-cells
-        ;; write here since line-cells are shared with page cache
-        outc []
         formula-env ctx-n.formula-env
         rof-cols cfg.rof-cols
+        ;; write here since line-cells are shared with page cache
+        outc []
         row-rof (and ctx-r {})
         has-rc (next rc-names)
-        branch (wikitable.detect-branch parsed.title ctx-n.branch-map)
-        where (if parsed.title
-                  (.. " in \"" parsed.title "\"")
-                  " in an untitled table")]
-    (each [_ ctx (ipairs [ctx-n ctx-r])]
-      (set ctx.branch branch)
-      (set ctx.where where))
+        row-norm {}]
+    (enter-table! ctx-n parsed row-norm)
+    (when ctx-r
+      (enter-table! ctx-r parsed row-rof))
     (var level -1)
     (var col-idx 1)
     ;; lines must be classified exactly like parse-table or li drifts
     (var li 0)
-    (var row-norm {})
-    (var spare-norm {})
-    (var bound-norm nil)
     (var rc? false)
 
     (fn take-rc [name]
@@ -286,20 +299,6 @@
         (set rc? true)
         ""))
 
-    (fn expand-header [cell]
-      (expand-dollars cell ctx-n))
-
-    (fn bind-row! []
-      (set bound-norm row-norm)
-      (set ctx-n.row row-norm)
-      ;; no Level column means level 0 like free text
-      (set ctx-n.level (math.max level 0))
-      (when ctx-r
-        (set ctx-r.row row-rof)
-        (set ctx-r.level ctx-n.level)))
-
-    ;; ctx still has last row of previous table
-    (bind-row!)
     (each [line (each-line tbl)]
       ;; split-row-cells trims the cells
       (let [t (if (. ws-byte (byte line 1)) (trim line) line)
@@ -307,36 +306,18 @@
         (if (and (= b 124) (= (byte t 2) 45))
             (do
               (set col-idx 1)
-              ;; a header line after |- still evals against the bound row,
-              ;; so swap in the spare instead of clearing it
-              (if (= bound-norm row-norm)
-                  (let [old row-norm]
-                    (set row-norm (clear-row! spare-norm))
-                    (set spare-norm old))
-                  (clear-row! row-norm))
+              (clear-row! row-norm)
               (when ctx-r
                 (clear-row! row-rof))
               (when (>= level 0)
-                (set-row-field! row-norm "Level" "Level" level)
+                (set row-norm.Level level)
                 (when ctx-r
-                  (set-row-field! row-rof "Level" "Level" level)))
-              (table.insert out line))
-            (and (= b 33) (not (wikitable.title-line? t)))
-            (do
-              (set li (+ li 1))
-              (local names (if (find t "$" 1 true)
-                               (wikitable.split-header-cells t expand-header)
-                               (. line-cells li)))
-              (each [_ h (ipairs names)]
-                (table.insert headers h)
-                (table.insert header-keys
-                              (and h (pick-values 1 (h:gsub "%s+" "")))))
+                  (set row-rof.Level level)))
               (table.insert out line))
             (and (= b 124) (not= (byte t 2) 125))
             (do
               (set li (+ li 1))
               (local cells (. line-cells li))
-              (bind-row!)
               (each [ci cell0 (ipairs cells)]
                 (var cell cell0)
                 (when has-rc
@@ -358,10 +339,11 @@
                            (or (tonumber key)
                                (and key (tonumber (key:match "^%d+")))
                                (+ level 1))))
-                    (set-row-field! row-norm "Level" "Level" level)
+                    (set row-norm.Level level)
+                    (set ctx-n.level level)
                     (when ctx-r
-                      (set-row-field! row-rof "Level" "Level" level))
-                    (bind-row!))
+                      (set row-rof.Level level)
+                      (set ctx-r.level level)))
                   (var v-norm cell)
                   (var v-rof cell)
                   ;; half of all cells are plain numbers
@@ -483,9 +465,7 @@
     (let [parse-cache {}
           page-cache (tablecache.build-page-cache parsed prefixes cfg)
           tabs {}]
-      (each [i span (ipairs spans)]
-        ;; free text kept raw until finalize-output (needs ref counts)
-        (table.insert result (. pres i))
+      (each [i ast (ipairs parsed)]
         (let [prefix (. prefixes i)]
           (when (not (. tabs prefix))
             (let [ctx-n (tab-ctx cfg prefix parse-cache frame page-cache)
@@ -494,10 +474,16 @@
               (when ctx-r
                 (set ctx-r.rof? true))
               (set (. tabs prefix) [ctx-n ctx-r])))
-          (let [[ctx-n ctx-r] (. tabs prefix)]
-            (table.insert result
-                          (process-table span.text (. parsed i) ctx-n ctx-r cfg
-                                         builder rc-names)))))
+          (let [[ctx] (. tabs prefix)]
+            (enter-table! ctx ast ctx.row)
+            (name-headers! ast ctx cfg))))
+      (each [i span (ipairs spans)]
+        ;; free text kept raw until finalize-output (needs ref counts)
+        (table.insert result (. pres i))
+        (let [[ctx-n ctx-r] (. tabs (. prefixes i))]
+          (table.insert result
+                        (process-table span.text (. parsed i) ctx-n ctx-r cfg
+                                       builder rc-names))))
       (table.insert result (content:sub cursor))
       (let [ctx (tab-ctx cfg cfg.prefix parse-cache frame page-cache)
             o (trim (finalize-output (table.concat result) ctx))]

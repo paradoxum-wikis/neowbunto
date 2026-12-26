@@ -41,13 +41,17 @@
       [v]
       (parse-level-keys v)))
 
-(fn build-table-cache [table-ast index-col cfg]
+(fn build-table-cache [table-ast ?index-col cfg]
+  ;; fills the same cache again after a header got its real name
   ;; bugged ROF values live as Header_ROF on the same entry
   ;; other columns have none since eval falls back to Header
   (let [headers table-ast.headers
         header-keys (icollect [_ header (ipairs headers)]
                       (and header (pick-values 1 (header:gsub "%s+" ""))))
-        cache {}]
+        index-col (or ?index-col (. headers 1))
+        cache (or table-ast.cache {})]
+    (set table-ast.header-keys header-keys)
+    (set table-ast.cache cache)
     (when index-col
       (let [index-key (pick-values 1 (index-col:gsub "%s+" ""))]
         (each [_ cells (ipairs table-ast.rows)]
@@ -112,9 +116,9 @@
             name (or table-ast.title
                      (and first-tab (not= tab first-tab) (. first-titles slot))
                      (.. "Table" i))
-            idx (or (. table-ast.index (pick-values 1 (name:gsub "%s+" "")))
-                    (. table-ast.headers 1))
+            idx (. table-ast.index (pick-values 1 (name:gsub "%s+" "")))
             cache (build-table-cache table-ast idx cfg)]
+        (set table-ast.index-col idx)
         (set (. n-by-tab tab) slot)
         ;; "" is notes before the tabber and not a tab as "" is truthy
         (when (and (not first-tab) (not= tab ""))

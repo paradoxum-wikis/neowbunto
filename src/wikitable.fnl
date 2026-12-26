@@ -112,12 +112,10 @@
             (set done true))))
     cells))
 
-(fn split-header-cells [line ?expand]
+(fn split-header-cells [line]
   ;; || -> !! in headers are undocumented on MediaWiki's docs
   ;; but are actually converted anyway
-  (let [(norm) (line:gsub "!!" "||")]
-    (icollect [_ cell (ipairs (split-row-cells norm))]
-      (clean-header-text (or (and ?expand (?expand cell)) cell)))))
+  (split-row-cells (pick-values 1 (line:gsub "!!" "||"))))
 
 (fn extract-title [line]
   ;; same cleanup as headers so "Sentry Stats$SREF$" -> "Sentry Stats"
@@ -133,6 +131,7 @@
   ;; rows share arrays with line-cells (process-table reuses them)
   ;; so never write into either
   (let [headers []
+        header-cells []
         rows []
         line-cells []]
     (var title nil)
@@ -151,10 +150,9 @@
         (if (= b 33)
             (if (title-line? t)
                 (set title (extract-title t))
-                (let [hs (split-header-cells t)]
-                  (table.insert line-cells hs)
-                  (each [_ h (ipairs hs)]
-                    (table.insert headers h))))
+                (each [_ cell (ipairs (split-header-cells t))]
+                  (table.insert header-cells cell)
+                  (table.insert headers (clean-header-text cell))))
             (= b 124)
             (let [b2 (byte t 2)]
               (if (= b2 45)
@@ -172,7 +170,7 @@
                           (set pending-cells merged))
                         (set pending-cells cells))))))))
     (flush-row)
-    {:title title :headers headers :rows rows :line-cells line-cells}))
+    {: title : headers : header-cells : rows : line-cells}))
 
 (fn find-table-spans [content]
   (let [out []
