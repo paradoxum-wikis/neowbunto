@@ -336,7 +336,7 @@
                    table-cache
                    prefix
                    ?cached-base
-                   ?cached-rc-aliases
+                   rc-names
                    ?parsed]
   (let [headers []
         header-keys []
@@ -355,11 +355,7 @@
         _ (set base.branch branch)
         ctx-n (build-eval-ctx base {} false 0)
         ctx-r (when has-rof (build-eval-ctx base {} true 0))
-        rc-aliases (or ?cached-rc-aliases
-                       (collect [k v (pairs vars)]
-                         (when (= (trim v) "$FNC-RECURSION$")
-                           (values k true))))
-        has-rc (next rc-aliases)]
+        has-rc (next rc-names)]
     (var level -1)
     (var col-idx 1)
     ;; lines must be classified exactly like parse-table or li drifts
@@ -373,12 +369,12 @@
                          " in an untitled table"))
     (when has-rof
       (set ctx-r.where ctx-n.where))
+    (var rc? false)
 
-    (fn expand-rc [s]
-      (gsub-dollars s formula-env
-                    (fn [name]
-                      (when (. rc-aliases (.. "$" name "$"))
-                        "$FNC-RECURSION$"))))
+    (fn take-rc [name]
+      (when (. rc-names name)
+        (set rc? true)
+        ""))
 
     (fn bind-row! []
       (set bound-norm row-norm)
@@ -438,16 +434,14 @@
               (each [ci cell0 (ipairs cells)]
                 (var cell cell0)
                 (when has-rc
-                  (let [expanded (expand-rc cell)]
-                    (if (expanded:find "$FNC-RECURSION$" 1 true)
-                        (let [(content0) (expanded:gsub "%$FNC%-RECURSION%$" "")
-                              content (trim content0)]
-                          (if (not= content "")
-                              (do
-                                (set (. recursion col-idx) content)
-                                (set cell content))
-                              (set cell (or (. recursion col-idx) ""))))
-                        (set (. recursion col-idx) nil))))
+                  (set rc? false)
+                  (let [content (gsub-dollars cell formula-env take-rc)]
+                    (if (not rc?)
+                        (set (. recursion col-idx) nil)
+                        (do
+                          (when (content:find "%S")
+                            (set (. recursion col-idx) (trim content)))
+                          (set cell (or (. recursion col-idx) ""))))))
                 (let [h (. headers col-idx)
                       h-key (. header-keys col-idx)]
                   (when (= h "Level")
@@ -591,11 +585,14 @@
         table-prefixes []
         pres []
         base-cache {}
-        rc-aliases (collect [k v (pairs vars)]
-                     (when (= (trim v) "$FNC-RECURSION$")
-                       (values k true)))
+        rc-names (collect [k v (pairs vars)]
+                   (when (= v "$FNC-RECURSION$")
+                     (values (k:sub 2 -2) true)))
         result []
         n (length content)]
+    ;; $FNC-RECURSION$ works without alias too
+    (when (content:find "$FNC-RECURSION$" 1 true)
+      (set (. rc-names "FNC-RECURSION") true))
     ;; prefixes while parsing
     ;; register needs them before process-table
     (var cursor 1)
@@ -636,8 +633,8 @@
                 _ (set (. base-cache prefix) base)
                 processed (process-table span.text vars formula-env parse-cache
                                          rof-cols rof-offset branch-map frame
-                                         builder page-cache prefix base
-                                         rc-aliases (. parsed i))]
+                                         builder page-cache prefix base rc-names
+                                         (. parsed i))]
             (table.insert result processed))))
       (when (<= cursor n)
         (table.insert result (content:sub cursor)))

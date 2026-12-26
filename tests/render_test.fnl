@@ -672,6 +672,25 @@ Text: $Base Stats.Damage@1$ and $BaseStats.Damage@2@A$ and $Base Stats.Damage@2@
                  "formula and cell and #expr")
     (assert-true (out:find "Text: 15 and 40 and 40 and $Base Stats.Nope@1$ and me@1.com costs $5"
                            1 true) "free text"))
+  (suite "$FNC-RECURSION$ copies down without an alias")
+  (let [out (render-page "<var>
+$TP$ = Level * 100
+</var>
+{|
+! Level !! Cost
+|-
+| 4 || {{Money|$TP$}}$FNC-RECURSION$
+|-
+| 5 || $FNC-RECURSION$
+|-
+| 6 || none
+|-
+| 7 || $FNC-RECURSION$
+|}" nil {:seed 1})]
+    (assert-true (out:find "|4||{{Money|400}}\n" 1 true) "source cell")
+    (assert-true (out:find "|5||{{Money|500}}\n" 1 true)
+                 "copied with own level")
+    (assert-true (out:find "|7||\n" 1 true) "chain is broken by a plain cell"))
   true)
 
 {:run run}
