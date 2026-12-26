@@ -691,6 +691,21 @@ $TP$ = Level * 100
     (assert-true (out:find "|5||{{Money|500}}\n" 1 true)
                  "copied with own level")
     (assert-true (out:find "|7||\n" 1 true) "chain is broken by a plain cell"))
+  (suite "footnote in a title does not hide its branch")
+  (let [out (render-page "<var>
+$FNC-SCHEMA$ = N; A
+$FNC-BRANCH$ = Top Path
+$COST$ = 10; 25
+$REF$ = <ref>note</ref>
+</var>
+{|
+! colspan=\"2\" | Top Path$REF$
+|-
+! Level !! Cost
+|-
+| 1 || $COST$
+|}" (mw._makeFrame) {:seed 1})]
+    (assert-true (out:find "|1||25\n" 1 true) "branch A at level 1"))
   true)
 
 {:run run}

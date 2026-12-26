@@ -240,23 +240,6 @@
 (fn coerce-row-value [v]
   (or (wikitable.scrape-number v) v))
 
-(fn detect-table-branch [tbl branch-map]
-  (var branch "")
-  (var done false)
-  (when (: (tbl:lower) :find "colspan" 1 true)
-    (each [line (each-line tbl) &until done]
-      (let [t (trim line)]
-        (when (and (= (byte t 1) 33) (: (t:lower) :find "colspan" 1 true))
-          (let [name (t:match "%|(.+)$")]
-            (when name
-              (let [bn (trim name)]
-                (set branch (or (and branch-map (. branch-map bn))
-                                (and branch-map
-                                     (. branch-map (bn:gsub "%s+" "")))
-                                "")))))
-          (set done true)))))
-  branch)
-
 (fn make-eval-base [vars
                     prefix
                     formula-env
@@ -348,7 +331,7 @@
         outc []
         rof-cols (or rof-cols {})
         has-rof (next rof-cols)
-        branch (detect-table-branch tbl branch-map)
+        branch (wikitable.detect-branch parsed.title branch-map)
         base (or ?cached-base
                  (make-eval-base vars prefix formula-env parse-cache frame
                                  table-cache branch branch-map))
