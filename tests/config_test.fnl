@@ -78,12 +78,24 @@ $FSE-DETECTION$ = 3; ; 0
       (assert-eq (. env "DREF") (. vars "$DREF$")
                  "literal ref kept as formula-env entry")))
   (suite "build-config costs / rof / no schema")
-  (let [(vars _) (parse-vars electroshocker-var)
-        cfg (build-config vars "")]
+  (let [(cfg _) (parse-page-config electroshocker-var "")]
     (assert-eq cfg.costs [375 200 700 2500 6350 16935] "costs list")
     (assert-eq cfg.schema nil "no schema")
     (assert-eq (. cfg.rof-cols "Firerate") true "rof col")
     (assert-eq cfg.rof-offset nil "modern rof no fixed offset"))
+  (suite "the ROFBUG declared last wins")
+  (each [_ [block col offset] (ipairs [["$FNC-ROFBUG-2019$ = A\n$FNC-ROFBUG$ = B"
+                                        "B"]
+                                       ["$FNC-ROFBUG$ = A\n$FNC-ROFBUG-2020$ = B"
+                                        "B"
+                                        0.03]
+                                       ["$FNC-ROFBUG-2020$ = A\n$FNC-ROFBUG-2019$ = B"
+                                        "B"
+                                        0.05]
+                                       ["$ROFBUG-2020$ = B" "B" 0.03]])]
+    (let [(cfg _) (parse-page-config (.. "<var>\n" block "\n</var>") "")]
+      (assert-eq cfg.rof-cols {col true} (.. block " columns"))
+      (assert-eq cfg.rof-offset offset (.. block " offset"))))
   (suite "build-config schema branch map index")
   (let [(vars is-fse) (parse-vars branched-var)
         cfg (build-config vars "")]

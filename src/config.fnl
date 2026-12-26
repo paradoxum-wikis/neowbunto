@@ -62,6 +62,7 @@
 (fn parse-vars [text]
   (let [vars {}]
     (var is-fse false)
+    (var rof-key "$FNC-ROFBUG$")
     (each [block (: (tostring (or text "")) :gmatch "<var>(.-)</var>")]
       ;; <nowiki> hands us its comments too
       (let [(block) (block:gsub "<!%-%-.-%-%->" "")
@@ -94,10 +95,12 @@
                   (when (not (k:match "^%$.*%$$"))
                     (set k (dollar-key k)))
                   (set (. vars k) v)
+                  (when (or (k:find "^%$FNC%-ROFBUG") (k:find "^%$ROFBUG"))
+                    (set rof-key k))
                   (when (and (not is-fse) (k:find "FSE-" 1 true))
                     (set is-fse true))))))
           (set i (+ i 1)))))
-    (values vars is-fse)))
+    (values vars is-fse rof-key)))
 
 (fn get-var-key [vars prefix suffix]
   (let [prefix (or prefix "")]
@@ -191,23 +194,12 @@
           {:table (trim tname) :col (trim col)}
           {:table (trim part) :col nil}))))
 
-(fn parse-rofbug [vars]
-  ;; prefer dated FNC-ROFBUG-*
+(fn parse-rofbug [vars key]
   ;; 2019/2020 carry fixed offsets
-  (let [raw (if (. vars "$FNC-ROFBUG-2019$")
-                (. vars "$FNC-ROFBUG-2019$")
-                (. vars "$FNC-ROFBUG-2020$")
-                (. vars "$FNC-ROFBUG-2020$")
-                (or (. vars "$FNC-ROFBUG-2022$") (. vars "$FNC-ROFBUG$")
-                    (. vars "$ROFBUG$") (. vars "$ROFBUG-2022$")
-                    (. vars "$ROFBUG-2020$") (. vars "$ROFBUG-2019$")))
-        offset (if (. vars "$FNC-ROFBUG-2019$") 0.05
-                   (. vars "$FNC-ROFBUG-2020$") 0.03
-                   nil)
-        cols {}]
-    (each [_ c (ipairs (parse-string-list (or raw "")))]
+  (let [cols {}]
+    (each [_ c (ipairs (parse-string-list (. vars key)))]
       (set (. cols c) true))
-    (values cols offset)))
+    (values cols (. {:2019 0.05 :2020 0.03} (key:match "(%d*)%$$")))))
 
 (fn formula-env [vars]
   ;; FNC/FSE should stay out
@@ -221,7 +213,6 @@
   (let [prefix (or prefix "")
         schema-key (get-var-key vars prefix "SCHEMA")
         index-key (get-var-key vars prefix "INDEX")
-        (rof-cols rof-offset) (parse-rofbug vars)
         schema (parse-schema (. vars schema-key))]
     {:vars vars
      :prefix prefix
@@ -229,13 +220,12 @@
      :schema schema
      :branch-map (build-branch-map vars prefix)
      :index (parse-index-overrides (. vars index-key))
-     :rof-cols rof-cols
-     :rof-offset rof-offset
      :formula-env (formula-env vars)}))
 
 (fn parse-page-config [text prefix]
-  (let [(vars is-fse) (parse-vars text)
+  (let [(vars is-fse rof-key) (parse-vars text)
         cfg (build-config vars prefix)]
+    (set (cfg.rof-cols cfg.rof-offset) (parse-rofbug vars rof-key))
     (values cfg is-fse)))
 
 {:split-semi split-semi
