@@ -29,6 +29,19 @@
         (set pos (and nl (+ nl 1)))
         line))))
 
+;; $VAR$ names left raw on this page
+(var failed {})
+
+(fn warn! [name reason ctx]
+  ;; only shows above edit preview
+  ;; bad formula fails on every row
+  ;; so its first error is enough
+  (when (not (. failed name))
+    (set (. failed name) true)
+    (let [place (if ctx.where (.. " at level " ctx.level ctx.where) "")]
+      (mw.addWarning (.. "'''Neowbunto''': "
+                         (mw.text.nowiki (.. "$" name "$" place ": " reason)))))))
+
 ;; formatNum is a PHP bridge
 ;; warm once per page
 (var cached-format-num false)
@@ -159,15 +172,22 @@
   ;; unknown -> nil (leave token)
   ;; known still pcall so one bad cell
   ;; (N/A, wikilinks) does not abort the whole page
-  (let [ast (and (. formula-env name) (. parse-cache name))]
-    (if ast
-        (let [(ok result) (pcall eval.eval-node ctx ast)]
-          (if ok result nil))
-        (if (not (formula-name-evaluable? name formula-env))
-            nil
-            (let [(ok result) (pcall eval-known-var name ctx formula-env
-                                     parse-cache)]
-              (if ok result nil))))))
+  (let [ast (. parse-cache name)
+        (ok res) (if ast
+                     (pcall eval.eval-node ctx ast)
+                     (formula-name-evaluable? name formula-env)
+                     (pcall eval-known-var name ctx formula-env parse-cache)
+                     ;; typo unless config key or prose between two $
+                     (and (name:find "^%a[%w@-]*$")
+                          (not (config.config-name? name)))
+                     (values false "not defined in <var>")
+                     true)]
+    (if ok
+        res
+        ;; "Module:Neowbunto:1: eval: division by zero" -> "division by zero"
+        (let [(msg) (res:gsub "^[^\n']-:%d+: " "")
+              (reason) (msg:gsub "^%l+: " "")]
+          (warn! name reason ctx)))))
 
 (fn gsub-dollars [s env f]
   ;; gsub "%$([^%$]+)%$" by hand
@@ -198,17 +218,18 @@
 (fn expand-token [name]
   ;; $A$ = {{Foo|$A$}} never ends
   ;; so the inner $A$ stays raw
-  (when (not (. xd-active name))
-    (let [r (eval-var-name name xd-ctx xd-env xd-cache)]
-      (if (not= (type r) :string)
-          (and r (fmt r))
-          (find r "$" 1 true)
-          (do
-            (set (. xd-active name) true)
-            (let [out (gsub-dollars r xd-env expand-token)]
-              (set (. xd-active name) nil)
-              out))
-          r))))
+  (if (. xd-active name)
+      (warn! name "refers back to itself" xd-ctx)
+      (let [r (eval-var-name name xd-ctx xd-env xd-cache)]
+        (if (not= (type r) :string)
+            (and r (fmt r))
+            (find r "$" 1 true)
+            (do
+              (set (. xd-active name) true)
+              (let [out (gsub-dollars r xd-env expand-token)]
+                (set (. xd-active name) nil)
+                out))
+            r))))
 
 (fn expand-dollars [text ctx formula-env parse-cache]
   ;; replacements are not scanned again
@@ -323,8 +344,8 @@
         header-keys []
         out []
         recursion {}
-        line-cells (. (or ?parsed (wikitable.parse-table tbl {} true))
-                      :line-cells)
+        parsed (or ?parsed (wikitable.parse-table tbl {} true))
+        line-cells parsed.line-cells
         ;; shared with the page cache rows, never write into it
         outc []
         rof-cols (or rof-cols {})
@@ -349,6 +370,11 @@
     (var spare-norm {})
     (var bound-norm nil)
     (local row-rof (and has-rof {}))
+    (set ctx-n.where (if parsed.title
+                         (.. " in \"" parsed.title "\"")
+                         " in an untitled table"))
+    (when has-rof
+      (set ctx-r.where ctx-n.where))
 
     (fn expand-rc [s]
       (gsub-dollars s formula-env
@@ -653,6 +679,7 @@
         _ (do
             (set cached-format-num false)
             (set format-memo {})
+            (set failed {})
             (warm-format-num!))
         (cfg is-fse) (config.parse-page-config content (or opts.prefix ""))
         vars cfg.vars

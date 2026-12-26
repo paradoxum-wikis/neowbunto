@@ -13,6 +13,7 @@
 (local wikitable-test (require :wikitable_test))
 (local tablecache-test (require :tablecache_test))
 (local render-test (require :render_test))
+(local warnings-test (require :warnings_test))
 (local entry-test (require :entry_test))
 (local corpus-test (require :corpus_test))
 
@@ -39,6 +40,9 @@
 
 (print "\n[render]")
 (render-test.run)
+
+(print "\n[warnings]")
+(warnings-test.run)
 
 (print "\n[entry]")
 (entry-test.run)

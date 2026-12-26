@@ -1,0 +1,49 @@
+;; mw.addWarning preview messages
+
+(local {: suite : assert-eq} (require :test_util))
+(local {: render-page} (require :render))
+
+(fn warnings-of [src]
+  (let [got []
+        saved mw.addWarning]
+    (set mw.addWarning (fn [text] (table.insert got text)))
+    (render-page src nil {:seed 1})
+    (set mw.addWarning saved)
+    got))
+
+(fn page [vars rows]
+  (.. "<var>\n" vars "\n</var>\n{|\n! colspan=\"3\" | Gun Stats\n|-\n"
+      "! Level !! Damage !! DPS\n" rows "|}"))
+
+(fn run []
+  (suite "failed formula says why and where only once")
+  (assert-eq (warnings-of (page "$DPS$ = Damage / Firerat"
+                                "|-\n| 3 || 5 || $DPS$\n|-\n| 4 || 6 || $DPS$\n"))
+             ["'''Neowbunto''': $DPS$ at level 3 in \"Gun Stats\": unresolved identifier 'Firerat'"]
+             "typo in a formula")
+  (suite "one line per name")
+  (assert-eq (warnings-of (page "$DPS$ = 5 / Damage\n$A$ = {{Foo|$A$}}"
+                                "|-\n| 0 || N/A || $DPS$\n|-\n| 1 || 5 || $DSP$\n|-\n| 2 || 5 || $A$\n"))
+             ["'''Neowbunto''': $DPS$ at level 0 in \"Gun Stats\": division by zero"
+              "'''Neowbunto''': $DSP$ at level 1 in \"Gun Stats\": not defined in <var>"
+              "'''Neowbunto''': $A$ at level 2 in \"Gun Stats\": refers back to itself"]
+             "div by zero and undefined and self reference")
+  (suite "outside of a table there is no place to name")
+  (assert-eq (warnings-of "$DSP$ and $DSP$")
+             ["'''Neowbunto''': $DSP$: not defined in <var>"] "free text")
+  (suite "good pages and money and config keys are quiet")
+  (assert-eq (warnings-of (page "$DPS$ = Damage * 2\n$FNC-COST$ = 1; 2"
+                                "|-\n| 0 || 5 || $DPS$\n")) []
+             "good page")
+  (assert-eq (warnings-of "<var>\n$FSE-META$ = Custom\n</var>\nCosts $5 and $10. a $b c$ d $FNC-COST$ $FSE-META$")
+             [] "prose")
+  (suite "warning text is escaped since it is parsed as wikitext")
+  (let [saved mw.text.nowiki]
+    (set mw.text.nowiki (fn [s] (.. "[" s "]")))
+    (let [got (warnings-of "$Nope$")]
+      (set mw.text.nowiki saved)
+      (assert-eq got ["'''Neowbunto''': [$Nope$: not defined in <var>]"]
+                 "through mw.text.nowiki")))
+  true)
+
+{:run run}

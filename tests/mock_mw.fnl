@@ -83,7 +83,8 @@
 
     frame))
 
-(set _G.mw {:text {:unstripNoWiki unstrip-no-wiki}
+(set _G.mw {:text {:unstripNoWiki unstrip-no-wiki :nowiki unstrip-no-wiki}
+            :addWarning (fn [])
             :language {:getContentLanguage get-content-language}
             :html {:create create-html}
             :title {:getCurrentTitle (fn [] {:text "TestPage"})}
