@@ -6,7 +6,7 @@
 (local wikitable (require :wikitable))
 (local tablecache (require :tablecache))
 
-(local byte string.byte)
+(local {: byte : find : sub} string)
 
 (local ws-byte {32 true 9 true 10 true 11 true 12 true 13 true})
 
@@ -169,7 +169,26 @@
                                      parse-cache)]
               (if ok result nil))))))
 
-;; module-level so gsub gets one shared callback
+(fn gsub-dollars [s env f]
+  ;; gsub "%$([^%$]+)%$" by hand
+  ;; so $500 cannot pair with $DPS$
+  ;; while known $50REF$ still counts
+  (var out nil)
+  (var from 1)
+  (var a (find s "$" 1 true))
+  (while a
+    (let [b (find s "$" (+ a 1) true)
+          name (and b (sub s (+ a 1) (- b 1)))]
+      (if (and b (or (. env name) (find name "^%a")))
+          (let [r (f name)]
+            (when r
+              (set out (.. (or out "") (sub s from (- a 1)) r))
+              (set from (+ b 1)))
+            (set a (find s "$" (+ b 1) true)))
+          (set a b))))
+  (if out (.. out (sub s from)) s))
+
+;; module-level so gsub-dollars gets one shared callback
 ;; only safe while eval never calls back into render
 (var xd-ctx nil)
 (var xd-env nil)
@@ -179,28 +198,21 @@
 
 (fn expand-token [name]
   (let [r (eval-var-name name xd-ctx xd-env xd-cache)]
-    (if (= r nil)
-        (.. "$" name "$")
-        (= (type r) :number)
-        (fmt r)
-        (let [str (tostring r)]
-          ;; "$", not pattern "%$"
-          (if (str:find "$" 1 true)
-              (xd-expand str)
-              str)))))
+    (if (not= (type r) :string) (and r (fmt r))
+        (find r "$" 1 true) (xd-expand r)
+        r)))
 
 (set xd-expand (fn [s]
                  (set xd-depth (+ xd-depth 1))
                  (when (> xd-depth 12)
                    (error "expand-dollars: nesting too deep"))
-                 (let [out (pick-values 1
-                                        (: (tostring (or s "")) :gsub
-                                           "%$([^%$]+)%$" expand-token))]
+                 (let [out (gsub-dollars s xd-env expand-token)]
                    (set xd-depth (- xd-depth 1))
                    out)))
 
 (fn expand-dollars [text ctx formula-env parse-cache]
-  ;; recurse into string results so gsub does not rescan replacements
+  ;; replacements are not scanned again
+  ;; so expand-token recurses into them
   (set xd-ctx ctx)
   (set xd-env formula-env)
   (set xd-cache parse-cache)
@@ -340,11 +352,10 @@
     (local row-rof (and has-rof {}))
 
     (fn expand-rc [s]
-      (pick-values 1 (s:gsub "%$([^%$]+)%$"
-                             (fn [name]
-                               (if (. rc-aliases (.. "$" name "$"))
-                                   "$FNC-RECURSION$"
-                                   (.. "$" name "$"))))))
+      (gsub-dollars s formula-env
+                    (fn [name]
+                      (when (. rc-aliases (.. "$" name "$"))
+                        "$FNC-RECURSION$"))))
 
     (fn bind-row! []
       (set bound-norm row-norm)
@@ -483,7 +494,8 @@
 
 (fn finalize-output [o vars formula-env parse-cache opts]
   ;; free-text $VAR$ (Help: "... is $EQ$!") + leftovers after table expand
-  ;; same $...$ pattern as expand-dollars; named <ref> first full, later />
+  ;; same $...$ scan as expand-dollars
+  ;; repeated <ref> is full once then <ref name/>
   (let [opts (or opts {})
         token-count {}
         ref-seen {}
@@ -494,58 +506,49 @@
     (if (not (o:find "$" 1 true))
         o
         (do
-          (each [name (o:gmatch "%$([^%$]+)%$")]
-            (let [tok (.. "$" name "$")]
-              (set (. token-count tok) (+ (or (. token-count tok) 0) 1))))
-          (pick-values 1
-                       (o:gsub "%$([^%$]+)%$"
-                               (fn [name]
-                                 (let [tok (.. "$" name "$")
-                                       r (eval-var-name name ctx formula-env
-                                                        parse-cache)]
-                                   (if (= r nil)
-                                       ;; unevaluable FNC-* config keys are not display text
-                                       (if (name:match "^FNC%-") "" tok)
-                                       (= (type r) :number)
-                                       (fmt r)
-                                       (do
-                                         (local str (tostring r))
-                                         (let [(ref-attrs ref-content) (str:match "^%s*<ref%s*([^>]*)>(.-)</ref>%s*$")]
-                                           (if (and ref-attrs
-                                                    (> (or (. token-count tok)
-                                                           0)
-                                                       1))
-                                               (let [bare (pick-values 1
-                                                                       (name:gsub "[^%a%d]"
-                                                                                  ""))
-                                                     ref-name (or (get-attr ref-attrs
-                                                                            "name")
-                                                                  (bare:lower))
-                                                     ref-group (get-attr ref-attrs
-                                                                         "group")
-                                                     group-attr (if ref-group
-                                                                    (.. " group=\""
-                                                                        ref-group
-                                                                        "\"")
-                                                                    "")
-                                                     count (+ (or (. ref-seen
-                                                                     tok)
-                                                                  0)
-                                                              1)]
-                                                 (set (. ref-seen tok) count)
-                                                 (if (= count 1)
-                                                     (.. "<ref" group-attr
-                                                         " name=\"" ref-name
-                                                         "\">" ref-content
-                                                         "</ref>")
-                                                     (.. "<ref" group-attr
-                                                         " name=\"" ref-name
-                                                         "\"/>")))
-                                               (if (str:find "$" 1 true)
-                                                   (expand-dollars str ctx
-                                                                   formula-env
-                                                                   parse-cache)
-                                                   str)))))))))))))
+          (gsub-dollars o formula-env
+                        (fn [name]
+                          (set (. token-count name)
+                               (+ (or (. token-count name) 0) 1))))
+          (gsub-dollars o formula-env
+                        (fn [name]
+                          (let [r (eval-var-name name ctx formula-env
+                                                 parse-cache)]
+                            (if (= r nil)
+                                ;; unevaluable FNC-* config keys are not display text
+                                (when (name:match "^FNC%-") "")
+                                (= (type r) :number)
+                                (fmt r)
+                                (do
+                                  (local str (tostring r))
+                                  (let [(ref-attrs ref-content) (str:match "^%s*<ref%s*([^>]*)>(.-)</ref>%s*$")]
+                                    (if (and ref-attrs
+                                             (> (. token-count name) 1))
+                                        (let [bare (pick-values 1
+                                                                (name:gsub "[^%a%d]"
+                                                                           ""))
+                                              ref-name (or (get-attr ref-attrs
+                                                                     "name")
+                                                           (bare:lower))
+                                              ref-group (get-attr ref-attrs
+                                                                  "group")
+                                              group-attr (if ref-group
+                                                             (.. " group=\""
+                                                                 ref-group "\"")
+                                                             "")
+                                              count (+ (or (. ref-seen name) 0)
+                                                       1)]
+                                          (set (. ref-seen name) count)
+                                          (if (= count 1)
+                                              (.. "<ref" group-attr " name=\""
+                                                  ref-name "\">" ref-content
+                                                  "</ref>")
+                                              (.. "<ref" group-attr " name=\""
+                                                  ref-name "\"/>")))
+                                        (if (str:find "$" 1 true)
+                                            (expand-dollars str ctx formula-env
+                                                            parse-cache)
+                                            str))))))))))))
 
 (fn build-out [content vars cfg frame builder]
   (let [formula-env (or (and cfg cfg.formula-env) (config.formula-env vars))

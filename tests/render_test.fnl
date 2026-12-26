@@ -556,7 +556,8 @@ $FNC-ROFBUG$ = Firerate
 |-
 | 0 || style=\"width:50px\" | 1
 |}" nil {:seed 1})]
-    (assert-true (out:find "||style=\"width:50px\" | <span" 1 true) "attrs first")
+    (assert-true (out:find "||style=\"width:50px\" | <span" 1 true)
+                 "attrs first")
     (assert-true (out:find "\">1</span>" 1 true) "normal value")
     (assert-true (out:find "\">1.025</span>" 1 true) "bugged value"))
   (suite "minus sign survives a unit or a template")
@@ -584,6 +585,25 @@ $Y$ = Gun Stats.Mod * 2
                  "in a template")
     (assert-true (out:find "||N-5||10||10\n" 1 true) "hyphen is not a sign")
     (assert-true (out:find "||1-3||2||2\n" 1 true) "range takes the first"))
+  (suite "money does not pair up with a later $VAR$")
+  (let [wiki "<var>
+$DPS$ = 5 * 2
+$50REF$ = <ref>half</ref>
+$RC$ = $FNC-RECURSION$
+</var>
+Costs $500 now. DPS is $DPS$ and see $50REF$.
+{| class=\"wikitable\"
+! Level !! Note
+|-
+| 0 || $500 and dps $DPS$ $RC$
+|-
+| 1 || $RC$
+|}"
+        out (render-page wiki nil {:seed 1})]
+    (assert-true (out:find "Costs $500 now. DPS is 10 and see <ref>half</ref>."
+                           1 true) "free text")
+    (assert-true (out:find "|0||$500 and dps 10\n" 1 true) "cell")
+    (assert-true (out:find "|1||$500 and dps 10\n" 1 true) "recursion"))
   true)
 
 {:run run}
