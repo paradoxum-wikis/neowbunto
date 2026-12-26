@@ -309,8 +309,9 @@
   (var a (expr:find "." 1 true))
   (var found false)
   (while (and a (not found))
+    ;; Stats.4x Boost has a digit after it
     (set found (and (alpha-byte? (expr:byte (- a 1)))
-                    (alpha-byte? (expr:byte (+ a 1)))))
+                    (ident-byte? (expr:byte (+ a 1)))))
     (set a (expr:find "." (+ a 1) true)))
   found)
 

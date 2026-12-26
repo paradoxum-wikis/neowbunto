@@ -73,6 +73,12 @@
              "leading-dot decimal")
   (assert-eq (lex "18,275 + 1_000") [(t :num 18275) (t :op "+") (t :num 1000)]
              "comma/underscore separators")
+  (suite "column that starts with a digit")
+  (assert-eq (lex "Stats.4x Boost DPS / Boost 1.5x")
+             [(dotref "Stats" "4x Boost DPS")
+              (t :op "/")
+              (t :ident "Boost 1.5x")]
+             "a dot between digits is a decimal point")
   (suite "varref forms (pin / FNC kept as raw value for parser)")
   (assert-eq (lex "$MCE$ + $TOKEN@5@Branch$ + $FNC-TOTALPRICE$")
              [(t :varref "MCE")

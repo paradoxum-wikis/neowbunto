@@ -893,6 +893,20 @@ $REF$ = <ref>note</ref>
 |}" (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "|1||65||40\n" 1 true)
                  "tables above and below and a name from a third table"))
+  (suite "Table.Col finds a header that starts with a digit")
+  (let [out (render-page "<var>
+$B1$ = 4
+$SUM$ = Boosts.4x Boost DPS + 1
+$WIKI$ = {{#expr:Boosts.4x Boost DPS * 2}}
+</var>
+{|
+! colspan=\"4\" | Boosts
+|-
+! Level !! $B1$x Boost DPS !! Sum !! Wiki
+|-
+| 1 || 20 || $SUM$ || $WIKI$
+|}" (mw._makeFrame) {:seed 1})]
+    (assert-true (out:find "|1||20||21||40\n" 1 true) "formula and #expr"))
   (suite "TOTAL of a formula follows the tab")
   (let [tbl "{|
 ! Level !! Total

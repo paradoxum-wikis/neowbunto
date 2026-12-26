@@ -61,7 +61,9 @@
     (values {:type :ident :value name} ni)))
 
 (fn col-start? [s j]
-  (and (byte s (+ j 1)) (not (find s "^[%s%d%+%-%*/%%%(%)%$%.%[]" (+ j 1)))))
+  ;; Stats.4x Boost is a column but Boost 1.5x is one name
+  (and (byte s (+ j 1)) (not (find s "^[%s%+%-%*/%%%(%)%$%.%[]" (+ j 1)))
+       (not (and (digit? (byte s (- j 1))) (digit? (byte s (+ j 1)))))))
 
 (fn glued? [s j]
   ;; e.g. Charge-Up alnum - alnum
