@@ -1,0 +1,105 @@
+import { readFileSync } from "node:fs";
+
+const load = async (name) => (await import(`../dist/js/${name}.js`)).default;
+
+let log = [];
+const self = { text: "self" };
+const mw = {
+	log: (text) => void log.push(text),
+	addWarning: (text) => void log.push(text),
+	text: { unstripNoWiki: (s) => s, nowiki: (s) => s },
+	language: {
+		getContentLanguage: () => ({ formatNum: (n) => n.toFixed(3) }),
+	},
+	title: { getCurrentTitle: () => ({ text: "Café" }) },
+	uri: { encode: (s) => s },
+	host: {
+		list: [1, { name: "two" }],
+		text: "é😀",
+		flag: true,
+		join: (list) => list.length + " " + (list[1]?.b ?? ""),
+		describe: (what) => what + "!",
+		nothing() {},
+		self: () => self,
+	},
+};
+Math.random = () => 0;
+
+// depends on the Lua build: names in errors and the sign of NaN and three digit exponents
+const normal = (text) =>
+	text
+		.replace(/-?nan(\(ind\))?/g, "nan")
+		.replace(/(\de[+-])0(\d\d)\b/g, "$1$2")
+		.replace(/[\w?]+:\d+: |Module:Neowbunto:1: /g, "")
+		.replace(
+			/(?:local|global|field|upvalue|method|constant) '[^']*' \((a \w+ value)\)/g,
+			"$1",
+		)
+		.replace(
+			/(a \w+ value) \((?:local|global|field|upvalue|method|constant) '[^']*'\)/g,
+			"$1",
+		)
+		.replace(/^string .*stack overflow[^]*$/gm, "string stack overflow");
+
+let failures = 0;
+const fail = (name, text) => {
+	if (++failures <= 10) console.log(`  FAIL ${name}\n${text}`);
+};
+
+const compare = (file, run) => {
+	const records = readFileSync(
+		new URL(`../dist/js/${file}`, import.meta.url),
+		"utf8",
+	).split("\x01");
+	for (const record of records) {
+		const [name, output, logged] = record.split("\x02");
+		log = [];
+		let got;
+		try {
+			got = run(name) ?? "";
+		} catch (error) {
+			got = "THROW " + error.message;
+		}
+		const lua = normal(output + "\n" + logged).split("\n");
+		const js = normal(got + "\n" + log.join("\n")).split("\n");
+		const line = lua.findIndex((text, i) => text !== js[i]);
+		if (line >= 0)
+			fail(
+				name,
+				`    lua ${line}: ${lua[line].slice(0, 300)}\n    js  ${line}: ${js[line]?.slice(0, 300)}`,
+			);
+		else if (js.length > lua.length)
+			fail(name, `    js has more: ${js[lua.length]}`);
+	}
+	return records.length;
+};
+
+const snippets = (await load("snippets"))(mw);
+const snippetCount = compare("snippets.txt", (name) => snippets[name]());
+
+const thrown = (await load("thrown"))(mw);
+for (const [name, run] of Object.entries(thrown)) {
+	let error;
+	try {
+		run();
+	} catch (caught) {
+		error = caught;
+	}
+	if (!error) fail(name, "    did not throw past pcall");
+}
+
+const { eval: expr } = (await load("mwexpr"))(mw);
+const { heeho } = (await load("engine"))(mw);
+const pages = compare("pages.txt", (path) =>
+	heeho({
+		args: [readFileSync(path, "utf8").replaceAll("\r\n", "\n")],
+		callParserFunction: ({ args }) => expr(args[0]),
+		preprocess: (text) =>
+			text.replace(/\{\{#expr:([^]*?)\}\}/g, (_, body) => expr(body)),
+	}),
+);
+
+console.log(
+	`  JS equals Lua on ${snippetCount} snippets and ${pages} pages with ${failures} failures`,
+);
+if (failures) process.exit(1);
