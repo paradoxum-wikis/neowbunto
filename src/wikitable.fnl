@@ -201,18 +201,6 @@
                     (set i (+ stop 1))))))))
     out))
 
-(fn index-col [table-ast index-overrides]
-  (let [headers table-ast.headers
-        title table-ast.title]
-    (var col (and (> (length headers) 0) (. headers 1)))
-    (when index-overrides
-      (each [_ ov (ipairs index-overrides)]
-        (when (and ov.table title ov.col
-                   (or (= ov.table title)
-                       (= (ov.table:gsub "%s+" "") (title:gsub "%s+" ""))))
-          (set col ov.col))))
-    col))
-
 {:trim trim
  :split-attrs split-attrs
  :scrape-number scrape-number
@@ -223,5 +211,4 @@
  :title-line? title-line?
  :detect-branch detect-branch
  :parse-table parse-table
- :find-table-spans find-table-spans
- :index-col index-col}
+ :find-table-spans find-table-spans}

@@ -51,6 +51,11 @@ $FNC-ROFBUG$ = Firerate
 | 1 || 4 || 0.25 || $TDPS$ || y
 |}")
 
+(fn page-cache-of [tables prefixes cfg]
+  (each [_ t (ipairs tables)]
+    (set t.index {}))
+  (build-page-cache tables prefixes cfg))
+
 (fn run []
   (suite "rof-bug modern and offset modes")
   (assert-eq (rof-bug 0 nil) 0 "zero")
@@ -107,8 +112,8 @@ $FNC-ROFBUG$ = Firerate
     (assert-eq (. cache "3A" "Level") "1-2/3A" "branch key keeps the text"))
   (suite "build-page-cache multi-table + titles")
   (let [tables (parse-tables harvester-page)
-        page (scope-page-cache (build-page-cache tables ["" ""]
-                                                 {:rof-cols {"Firerate" true}})
+        page (scope-page-cache (page-cache-of tables ["" ""]
+                                              {:rof-cols {"Firerate" true}})
                                "")]
     (assert-true (not= (. page "Harvester Stats") nil) "harvester named")
     (assert-true (not= (. page "Thorns Stats") nil) "thorns named")
@@ -122,7 +127,7 @@ $FNC-ROFBUG$ = Firerate
   (suite "same title under Regular/PVP keeps both caches")
   (let [t-reg (parse-table "{| \n! colspan=\"2\" |Sentry Stats\n|-\n! Level !! Damage\n|-\n| 0 || 2\n|}")
         t-pvp (parse-table "{| \n! colspan=\"2\" |Sentry Stats\n|-\n! Level !! Damage\n|-\n| 0 || 8\n|}")
-        page (build-page-cache [t-reg t-pvp] ["Regular" "PVP"] {:rof-cols {}})
+        page (page-cache-of [t-reg t-pvp] ["Regular" "PVP"] {:rof-cols {}})
         view-r (scope-page-cache page "Regular")
         view-p (scope-page-cache page "PVP")
         view0 (scope-page-cache page "")]
@@ -137,17 +142,17 @@ $FNC-ROFBUG$ = Firerate
                    (parse-table (.. "{|\n! colspan=2 |" title
                                     "\n|-\n! Level !! Damage\n|-\n| 0 || " n
                                     "\n|}")))
-        page (build-page-cache [(table-of "Spikes" 1)
-                                (table-of "Mines" 2)
-                                (table-of "Spikes" 3)
-                                (table-of "Mines" 4)
-                                (parse-table "{|\n! Level !! Damage\n|-\n| 0 || 5\n|}")]
-                               ["Regular|Spike"
-                                "Regular|Mine"
-                                "PVP|Spike"
-                                "PVP|Mine"
-                                "Bar|Mine"]
-                               {:rof-cols {}})
+        page (page-cache-of [(table-of "Spikes" 1)
+                             (table-of "Mines" 2)
+                             (table-of "Spikes" 3)
+                             (table-of "Mines" 4)
+                             (parse-table "{|\n! Level !! Damage\n|-\n| 0 || 5\n|}")]
+                            ["Regular|Spike"
+                             "Regular|Mine"
+                             "PVP|Spike"
+                             "PVP|Mine"
+                             "Bar|Mine"]
+                            {:rof-cols {}})
         damage (fn [prefix title]
                  (. (scope-page-cache page prefix) title 0 "Damage"))]
     (assert-eq (damage "Regular|Mine" "Spikes") 1 "Regular")
@@ -159,7 +164,7 @@ $FNC-ROFBUG$ = Firerate
   (suite "untitled later tab inherits first tab title at the same slot")
   (let [t-a (parse-table "{| \n! colspan=\"2\" |Warden Stats\n|-\n! Level !! Swingrate\n|-\n| 4 || 0.45\n|}")
         t-b (parse-table "{| \n! Level !! Swingrate\n|-\n| 4 || 0.5\n|}")
-        page (build-page-cache [t-a t-b] ["Foo" "Bar"] {:rof-cols {}})
+        page (page-cache-of [t-a t-b] ["Foo" "Bar"] {:rof-cols {}})
         view-a (scope-page-cache page "Foo")
         view-b (scope-page-cache page "Bar")]
     (assert-eq (. (cache-get (. view-a "Warden Stats") 4 "") "Swingrate") 0.45
@@ -170,22 +175,22 @@ $FNC-ROFBUG$ = Firerate
   (let [t-notes (parse-table "{| \n! colspan=\"2\" |Notes\n|-\n! Level !! Damage\n|-\n| 0 || 1\n|}")
         t-reg (parse-table "{| \n! colspan=\"2\" |Warden Stats\n|-\n! Level !! Swingrate\n|-\n| 4 || 0.45\n|}")
         t-pvp (parse-table "{| \n! Level !! Swingrate\n|-\n| 4 || 0.5\n|}")
-        page (build-page-cache [t-notes t-reg t-pvp] ["" "Regular" "PVP"]
-                               {:rof-cols {}})
+        page (page-cache-of [t-notes t-reg t-pvp] ["" "Regular" "PVP"]
+                            {:rof-cols {}})
         view-p (scope-page-cache page "PVP")]
     (assert-eq (. (cache-get (. view-p "Notes") 0 "") "Damage") 1
                "pre-tabber table keeps its own name")
     (assert-eq (. (cache-get (. view-p "Warden Stats") 4 "") "Swingrate") 0.5
                "untitled PVP still inherits Regular"))
   (suite "build-page-cache end-to-end")
-  (let [page (scope-page-cache (build-page-cache (parse-tables harvester-page)
-                                                 ["" ""] {:rof-cols {}})
+  (let [page (scope-page-cache (page-cache-of (parse-tables harvester-page)
+                                              ["" ""] {:rof-cols {}})
                                "")]
     (assert-eq (. (cache-get (. page "Harvester Stats") 1 "") "Firerate") 1.2
                "from text"))
   (suite "eval dotref against built page cache")
-  (let [page (build-page-cache (parse-tables "{| \n! colspan=\"2\" |Base Stats\n|-\n! Level !! Damage\n|-\n| 0 || 10\n|-\n| 1 || 15\n|}")
-                               [""] {:rof-cols {}})
+  (let [page (page-cache-of (parse-tables "{| \n! colspan=\"2\" |Base Stats\n|-\n! Level !! Damage\n|-\n| 0 || 10\n|-\n| 1 || 15\n|}")
+                            [""] {:rof-cols {}})
         ctx (make-ctx {:level 1
                        :table-cache (scope-page-cache page "")
                        :row {}})]

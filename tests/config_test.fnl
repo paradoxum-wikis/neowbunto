@@ -103,8 +103,7 @@ $FSE-DETECTION$ = 3; ; 0
     (assert-eq cfg.schema ["N" "N" "A" "A" "B" "B"] "schema")
     (assert-eq (. cfg.branch-map "Top Path Stats") "A" "branch A")
     (assert-eq (. cfg.branch-map "Bottom Path Stats") "B" "branch B")
-    (assert-eq (index-overrides vars "") [{:table "Sentry Stats" :col "Level"}]
-               "INDEX")
+    (assert-eq (index-overrides vars "") {"SentryStats" "Level"} "INDEX")
     (assert-eq cfg.costs [100 200 50 60 70 80] "branched costs"))
   (suite "PVP prefix COST fallback")
   (let [vars {"$FNC-COST$" "1; 2; 3" "$FNC-PVP-COST$" "10; 20; 30"}]

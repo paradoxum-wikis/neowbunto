@@ -470,6 +470,35 @@ $FNC-PVP-INDEX$ = Units.Unlock
         (regular pvp) (out:match "Got\n|%-\n|1||(%d+).*Got\n|%-\n|1||(%d+)")]
     (assert-eq regular "10" "Regular by Level")
     (assert-eq pvp "20" "PVP by Unlock"))
+  (suite "$FNC-INDEX$ finds an untitled table by its inherited title")
+  (let [out (render-page "<var>
+$D$ = Units.Damage
+$FNC-INDEX$ = Units.Unlock
+</var>
+<tabber>
+|-|Regular =
+{|
+! colspan=3 |Units
+|-
+! Level !! Unlock !! Damage
+|-
+| 1 || 1 || 10
+|}
+|-|PVP =
+{|
+! Level !! Unlock !! Damage
+|-
+| 1 || 2 || 20
+|-
+| 2 || 1 || 30
+|}
+{|
+! Level !! Got
+|-
+| 1 || $D$
+|}
+</tabber>" (mw._makeFrame) {})]
+    (assert-true (out:find "Got\n|-\n|1||30" 1 true) "PVP Units by Unlock"))
   (suite "<tabber> inside of {{Tabber}} keeps the outer tab")
   (let [tab (fn [spikes]
               (.. "|<tabber>

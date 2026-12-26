@@ -179,11 +179,10 @@
 
 (fn index-overrides [vars prefix]
   (let [key (get-var-key vars prefix "FNC-" "INDEX")]
-    (icollect [_ part (ipairs (parse-string-list (. vars key)))]
-      (let [(tname col) (part:match "^(.-)%.(.+)$")]
-        (if tname
-            {:table (trim tname) :col (trim col)}
-            {:table (trim part) :col nil})))))
+    (collect [_ part (ipairs (parse-string-list (. vars key)))]
+      (let [(name col) (part:match "^(.-)%.(.+)$")]
+        (when name
+          (values (pick-values 1 (name:gsub "%s+" "")) (trim col)))))))
 
 (fn parse-rofbug [vars key]
   ;; 2019/2020 carry fixed offsets

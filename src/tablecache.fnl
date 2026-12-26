@@ -1,6 +1,6 @@
 ;; Level -> row table cache
 
-(local {: parse-level-keys : split-attrs : scrape-number : trim : index-col}
+(local {: parse-level-keys : split-attrs : scrape-number : trim}
        (require :wikitable))
 
 (fn rof-bug [n offset]
@@ -116,7 +116,8 @@
             name (or (and t (not= t "") t)
                      (and first-tab (not= tab first-tab) (. first-titles slot))
                      (table-name-of table-ast i))
-            idx (index-col table-ast table-ast.index)
+            idx (or (. table-ast.index (pick-values 1 (name:gsub "%s+" "")))
+                    (. table-ast.headers 1))
             cache (build-table-cache table-ast idx cfg)]
         (set (. n-by-tab tab) slot)
         ;; "" is notes before the tabber and not a tab as "" is truthy

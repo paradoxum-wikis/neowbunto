@@ -9,8 +9,7 @@
         : split-row-cells
         : parse-table
         : find-table-spans
-        : detect-branch
-        : index-col} (require :wikitable))
+        : detect-branch} (require :wikitable))
 
 (local electroshocker-table "{| class=\"wikitable stats-table\"
 ! Level !! Total Price !! Damage !! Firerate !! Range !! Chain Range !! Max Hits !! Shock Time !! Defense Drop !! DPS$DREF$ !! Max DPS$MREF$ !! Cost Efficiency
@@ -127,16 +126,12 @@
     (assert-eq (. tables 1 :title) "Harvester Stats" "first title")
     (assert-eq (. tables 2 :title) "Thorns Stats" "second title")
     (assert-eq (length (. tables 2 :headers)) 10 "thorns headers fixed"))
-  (suite "index-col and row-level-keys")
-  (let [t (parse-table electroshocker-table)
-        col (index-col t nil)]
-    (assert-eq col "Level" "default first header")
-    (assert-eq (parse-level-keys (cell t 1 col)) [0] "L0 key")
-    (assert-eq (parse-level-keys (cell t 3 col)) [5] "L5 key")
-    (let [ov [{:table "Sentry Stats" :col "Alt"}]
-          t2 (parse-table "{| \n! colspan=\"2\" |Sentry Stats\n|-\n! Level !! Alt\n|-\n| 1 || 2A\n|}")]
-      (assert-eq (index-col t2 ov) "Alt" "INDEX override")
-      (assert-eq (parse-level-keys (cell t2 1 "Alt")) ["2A"] "branch key")))
+  (suite "row-level-keys")
+  (let [t (parse-table electroshocker-table)]
+    (assert-eq (parse-level-keys (cell t 1 "Level")) [0] "L0 key")
+    (assert-eq (parse-level-keys (cell t 3 "Level")) [5] "L5 key"))
+  (let [t (parse-table "{| \n! colspan=\"2\" |Sentry Stats\n|-\n! Level !! Alt\n|-\n| 1 || 2A\n|}")]
+    (assert-eq (parse-level-keys (cell t 1 "Alt")) ["2A"] "branch key"))
   (suite "split-row-cells")
   (assert-eq (split-row-cells "| 0 || 1 || $DPS$") ["0" "1" "$DPS$"]
              "three cells")
