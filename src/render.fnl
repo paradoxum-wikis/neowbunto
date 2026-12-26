@@ -151,18 +151,10 @@
       (.. "<div class=\"rofbug-wrapper\">" btn editor body "</div>"))))
 
 (fn formula-name-evaluable? [name formula-env]
-  ;; pins (@N) are relatively rare
-  (if (. formula-env name)
-      true
-      (= name "FNC-TOTALPRICE")
-      true
-      (name:match "^FNC%-TOTAL%-(.+)$")
-      true
-      (name:find "@" 1 true)
-      (let [(base _ _) (parser.parse-pin-parts name)]
-        (or (. formula-env base) (= base "FNC-TOTALPRICE")
-            (not= (base:match "^FNC%-TOTAL%-(.+)$") nil)))
-      false))
+  ;; $Base Stats.Damage@3$ needs no var
+  (let [(base pin-lvl) (parser.parse-pin-parts name)]
+    (or (. formula-env base) (= base "FNC-TOTALPRICE")
+        (base:find "^FNC%-TOTAL%-.") (and pin-lvl (base:find "." 1 true)))))
 
 ;; free fn pcall(f, ...) so we do not alloc a closure per $VAR$
 (fn eval-known-var [name ctx formula-env parse-cache]

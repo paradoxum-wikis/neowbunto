@@ -643,6 +643,35 @@ Free: $C$"
   (let [out (render-page "<var>\n$C$ = 7; 8\n$L$ = Level + 1\n</var>\n{|\n! Name !! Cost !! L\n|-\n| a || $C$ || $L$\n|}"
                          nil {:seed 1})]
     (assert-true (out:find "|a||7||1\n" 1 true) "first element and Level = 0"))
+  (suite "$Table.Col@N$ pins a level without a var")
+  (let [out (render-page "<var>
+$FNC-SCHEMA$ = N; N; A
+$FNC-BRANCH$ = Top Path
+$R$ = Damage / $Base Stats.Damage@0$
+$E$ = {{#expr:$Base Stats.Damage@1$ + 1}}
+</var>
+{|
+! colspan=\"2\" | Base Stats
+|-
+! Level !! Damage
+|-
+| 0 || 10
+|-
+| 1 || 15
+|-
+| 2A || 40
+|}
+{|
+! Level !! Damage !! Ratio !! First !! Expr
+|-
+| 1 || 30 || $R$ || $Base Stats.Damage@0$ || $E$
+|}
+Text: $Base Stats.Damage@1$ and $BaseStats.Damage@2@A$ and $Base Stats.Damage@2@Top Path$ and $Base Stats.Nope@1$ and me@1.com costs $5"
+                         nil {:seed 1})]
+    (assert-true (out:find "|1||30||3||10||16\n" 1 true)
+                 "formula and cell and #expr")
+    (assert-true (out:find "Text: 15 and 40 and 40 and $Base Stats.Nope@1$ and me@1.com costs $5"
+                           1 true) "free text"))
   true)
 
 {:run run}

@@ -176,6 +176,10 @@
                              ;; pin on a ';' list always indexes even when mixed
                              (and pin-lvl raw (raw:find ";" 1 true))
                              [:array raw]
+                             ;; $Base Stats.Damage@3$
+                             (and pin-lvl (not raw) (base:find "." 1 true))
+                             (parse-formula base var-env parse-cache
+                                            parsing-stack)
                              (parse-var base var-env parse-cache parsing-stack))))]
          (if pin-lvl
              [:pin pin-lvl pin-br inner]

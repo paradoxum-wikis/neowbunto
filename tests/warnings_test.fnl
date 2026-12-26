@@ -48,6 +48,10 @@
   (assert-eq (warnings-of "<var>\n$C$ = 7; 8\n$X$ = Damage / Firerat\n</var>\n{|\n! Name !! Damage !! C !! X\n|-\n| a || 5 || $C$ || $X$\n|}")
              ["'''Neowbunto''': $X$ at level 0 in an untitled table: unresolved identifier 'Firerat'"]
              "$C$ shows its level 0 element")
+  (suite "pinned Table.Col that is not there")
+  (assert-eq (warnings-of "$Base Stats.Nope@1$")
+             ["'''Neowbunto''': $Base Stats.Nope@1$: unresolved table lookup 'Base Stats.Nope'"]
+             "names the lookup")
   true)
 
 {:run run}
