@@ -147,6 +147,12 @@
              "file link")
   (let [t (parse-table "{|\n! Level !! style=\"width:50px\" | Damage\n|}")]
     (assert-eq t.headers ["Level" "Damage"] "header attrs"))
+  (suite "blank header keeps its slot")
+  (let [t (parse-table "{|\n! Level !! [[File:A.png|20px]] !! !! Wow! !! Damage\n|}")]
+    (assert-eq t.headers ["Level" false false "Wow!" "Damage"]
+               "image and empty"))
+  (let [t (parse-table "{|\n! colspan=\"2\" | [[File:A.png]]\n|}")]
+    (assert-true (not t.title) "title of only an image is no name"))
   (suite "scrape-number")
   (each [text n (pairs {"5" 5
                         "-5%" -5

@@ -91,22 +91,12 @@
     (set h (pick-values 1 (h:gsub "%]%]" ""))))
   (when (find h "$" 1 true)
     (set h (pick-values 1 (h:gsub "%$[^%$]+%$" ""))))
-  (trim h))
+  (set h (trim h))
+  ;; false still fills the slot of a header that is only an image
+  (and (not= h "") h))
 
 (fn title-line? [t]
   (and (= (byte t 1) 33) (: (lower t) :find "colspan" 1 true)))
-
-(fn split-header-cells [line ?expand]
-  ;; || -> !! in headers are undocumented on MediaWiki's docs
-  ;; but are actually converted anyway
-  (let [body (line:sub 2)
-        (norm) (body:gsub "%|%|" "!!")
-        cells []]
-    (each [cell (: (.. norm "!!") :gmatch "([^!]*)!!")]
-      (let [h (clean-header-text (or (and ?expand (?expand cell)) cell))]
-        (when (not= h "")
-          (table.insert cells h))))
-    cells))
 
 (fn split-row-cells [line]
   (let [cells []
@@ -121,6 +111,13 @@
             (set pos (+ nx 2))
             (set done true))))
     cells))
+
+(fn split-header-cells [line ?expand]
+  ;; || -> !! in headers are undocumented on MediaWiki's docs
+  ;; but are actually converted anyway
+  (let [(norm) (line:gsub "!!" "||")]
+    (icollect [_ cell (ipairs (split-row-cells norm))]
+      (clean-header-text (or (and ?expand (?expand cell)) cell)))))
 
 (fn extract-title [line]
   ;; same cleanup as headers so "Sentry Stats$SREF$" -> "Sentry Stats"

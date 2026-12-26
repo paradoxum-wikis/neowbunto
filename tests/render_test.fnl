@@ -847,6 +847,23 @@ $X$ = Cost0 * 2
 | 0 || 5 || $X$
 |}" (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "||5||10\n" 1 true) "header is Cost0"))
+  (suite "blank header does not shift the columns after it")
+  (let [out (render-page "<var>
+$DPS$ = Damage / Firerate
+</var>
+{|
+! colspan=\"5\" | Stats
+|-
+! Level !! [[File:Icon.png|20px]] !! Damage !! Firerate !! DPS
+|-
+| 0 || 3 || 10 || 2 || $DPS$
+|-
+| 1 || 4 || 30 || 2 || $DPS$
+|}
+$Stats.Damage@1$" (mw._makeFrame) {:seed 1})]
+    (assert-true (out:find "||10||2||5\n" 1 true) "level 0")
+    (assert-true (out:find "||30||2||15\n" 1 true) "level 1")
+    (assert-true (out:find "\n30$") "Stats.Damage@1"))
   (suite "TOTAL of a formula follows the tab")
   (let [tbl "{|
 ! Level !! Total

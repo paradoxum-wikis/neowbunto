@@ -46,7 +46,7 @@
   ;; other columns have none since eval falls back to Header
   (let [headers table-ast.headers
         header-keys (icollect [_ header (ipairs headers)]
-                      (pick-values 1 (header:gsub "%s+" "")))
+                      (and header (pick-values 1 (header:gsub "%s+" ""))))
         cache {}]
     (when index-col
       (let [index-key (pick-values 1 (index-col:gsub "%s+" ""))]
@@ -57,7 +57,8 @@
                     header-key (. header-keys i)
                     value (coerce-cell (. cells i))
                     n (and (. cfg.rof-cols header) (scrape-number value))]
-                (set-row-field row header header-key value)
+                (when header
+                  (set-row-field row header header-key value))
                 (when n
                   (set-row-field row (.. header "_ROF") (.. header-key "_ROF")
                                  (rof-bug n cfg.rof-offset)))))
@@ -97,10 +98,6 @@
         (set (. view name) cache)))
     view))
 
-(fn table-name-of [table-ast fallback-index]
-  (or table-ast.title
-      (and fallback-index (.. "Table" (tostring fallback-index))) "Table"))
-
 (fn build-page-cache [tables prefixes cfg]
   ;; untitled later tab inherits first tab title at the same slot
   ;; nested tabs share the slots of their outer tab
@@ -112,10 +109,9 @@
       (let [pfx (. prefixes i)
             tab (pfx:match "^[^|]*")
             slot (+ (or (. n-by-tab tab) 0) 1)
-            t table-ast.title
-            name (or (and t (not= t "") t)
+            name (or table-ast.title
                      (and first-tab (not= tab first-tab) (. first-titles slot))
-                     (table-name-of table-ast i))
+                     (.. "Table" i))
             idx (or (. table-ast.index (pick-values 1 (name:gsub "%s+" "")))
                     (. table-ast.headers 1))
             cache (build-table-cache table-ast idx cfg)]

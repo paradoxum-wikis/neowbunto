@@ -329,7 +329,8 @@
                                (. line-cells li)))
               (each [_ h (ipairs names)]
                 (table.insert headers h)
-                (table.insert header-keys (pick-values 1 (h:gsub "%s+" ""))))
+                (table.insert header-keys
+                              (and h (pick-values 1 (h:gsub "%s+" "")))))
               (table.insert out line))
             (and (= b 124) (not= (byte t 2) 125))
             (do
