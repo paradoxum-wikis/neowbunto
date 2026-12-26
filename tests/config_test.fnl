@@ -178,6 +178,17 @@ $X$ = 1
     (assert-true (: (. vars "$Note$") :find "line one" 1 true) "line one")
     (assert-true (: (. vars "$Note$") :find "line two" 1 true) "line two")
     (assert-eq (. vars "$X$") "1" "next var ok"))
+  (suite "comments in <var> are not part of the value")
+  (let [(vars is-fse) (parse-vars "<var>
+$FNC-ROFBUG$ = Firerate  <!-- Firerate cells -->
+<!--
+Top = A
+$FSE-META$ = Custom
+-->
+$X$ = 1 <!-- a --> + 2 <!-- b -->
+</var>")]
+    (assert-eq vars {"$FNC-ROFBUG$" "Firerate" "$X$" "1  + 2"} "values only")
+    (assert-eq is-fse false "commented FSE does not count"))
   true)
 
 {:run run}

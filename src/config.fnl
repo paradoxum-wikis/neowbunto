@@ -63,7 +63,9 @@
   (let [vars {}]
     (var is-fse false)
     (each [block (: (tostring (or text "")) :gmatch "<var>(.-)</var>")]
-      (let [lines (split-lines block)]
+      ;; <nowiki> hands us its comments too
+      (let [(block) (block:gsub "<!%-%-.-%-%->" "")
+            lines (split-lines block)]
         (var i 1)
         (while (<= i (length lines))
           (let [t (trim (. lines i))]
