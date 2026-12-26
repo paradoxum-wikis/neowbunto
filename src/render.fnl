@@ -376,33 +376,33 @@
                 (let [h (. headers col-idx)
                       h-key (. header-keys col-idx)]
                   (when (= h "Level")
-                    (let [keys (wikitable.parse-level-keys (wikitable.split-attrs cell))]
-                      (if (> (length keys) 0)
-                          (let [k0 (. keys 1)
-                                k0s (tostring k0)
-                                from-str (k0s:match "^%d+")]
-                            (set level
-                                 (or (and (= (type k0) :number) k0)
-                                     (and from-str (tonumber from-str))
-                                     (+ level 1))))
-                          (set level (or (tonumber cell) (+ level 1)))))
+                    ;; 3-5 is 3 and 2A is 2
+                    ;; blank is previous + 1
+                    (let [[key] (wikitable.parse-level-keys (wikitable.split-attrs cell))]
+                      (set level
+                           (or (tonumber key)
+                               (and key (tonumber (key:match "^%d+")))
+                               (+ level 1))))
                     (set-row-field! row-norm "Level" "Level" level)
                     (when ctx-r
                       (set-row-field! row-rof "Level" "Level" level))
                     (bind-row!))
                   (var v-norm cell)
                   (var v-rof cell)
-                  ;; dual expand only with ROF as formulas may read things like Firerate_ROF
-                  (when (cell:find "$" 1 true)
-                    (set v-norm (expand-dollars cell ctx-n))
-                    (when ctx-r
-                      (set v-rof (expand-dollars cell ctx-r))))
-                  (when (v-norm:find "{{#expr:" 1 true)
-                    (set v-norm (eval.expand-inline-expr v-norm ctx-n)))
-                  (when (and ctx-r (v-rof:find "{{#expr:" 1 true))
-                    (set v-rof (eval.expand-inline-expr v-rof ctx-r)))
-                  ;; most cells are plain numbers
-                  (local num (tonumber v-norm))
+                  ;; half of all cells are plain numbers
+                  ;; and have nothing to expand
+                  (var num (tonumber cell))
+                  (when (not num)
+                    ;; dual expand only with ROF as formulas may read things like Firerate_ROF
+                    (when (find cell "$" 1 true)
+                      (set v-norm (expand-dollars cell ctx-n))
+                      (when ctx-r
+                        (set v-rof (expand-dollars cell ctx-r))))
+                    (when (find v-norm "{{#expr:" 1 true)
+                      (set v-norm (eval.expand-inline-expr v-norm ctx-n)))
+                    (when (and ctx-r (find v-rof "{{#expr:" 1 true))
+                      (set v-rof (eval.expand-inline-expr v-rof ctx-r)))
+                    (set num (tonumber v-norm)))
                   (local (value attrs)
                          (if num v-norm (wikitable.split-attrs v-norm)))
                   (local norm (or num (coerce-row-value value)))
