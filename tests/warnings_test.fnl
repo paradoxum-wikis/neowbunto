@@ -57,6 +57,11 @@
                                 "|-\n| 0 || 0 || $DPS$\n"))
              ["'''Neowbunto''': $DPS$ at level 0 in \"Gun Stats\": #expr 5 / 0: Expression error: Division by zero."]
              "division by zero")
+  (suite "formula that does not parse is not reported as a cycle")
+  (assert-eq (warnings-of "<var>\n$BAD$ = 2 * (3\n$A$ = {{#expr:$BAD$ + 1}}\n$B$ = {{#expr:$BAD$ + 2}}\n</var>\n$A$ $B$")
+             ["'''Neowbunto''': $A$: missing closing ')'"
+              "'''Neowbunto''': $B$: missing closing ')'"]
+             "same reason twice")
   true)
 
 {:run run}

@@ -33,12 +33,13 @@
   (let [stack ctx.ident-stack]
     (when (. stack name)
       (error (.. "eval: cyclic formula '" name "'")))
-    (set (. stack name) true)
-    ;; pcall so cycle flag clears even when eval errors
-    (let [ast (parser.parse-var name ctx.formula-env ctx.parse-cache [])
-          (ok res) (pcall eval-node ctx ast)]
-      (set (. stack name) nil)
-      (if ok res (error res 0)))))
+    ;; parse before flag and pcall after
+    ;; so that no error leaves it set
+    (let [ast (parser.parse-var name ctx.formula-env ctx.parse-cache [])]
+      (set (. stack name) true)
+      (let [(ok res) (pcall eval-node ctx ast)]
+        (set (. stack name) nil)
+        (if ok res (error res 0))))))
 
 (fn cell-formula-name [v]
   ;; $NAME$ still sitting in a cached cell (maybe glued $DPS$$RREF$)
