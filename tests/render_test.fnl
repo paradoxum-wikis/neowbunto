@@ -443,6 +443,33 @@ $PVP-COST$ = 10; 20; 30
     (assert-true (out:find "||30||60" 1 true) "PVP L2 cost+total")
     (assert-true (not (out:find "||400" 1 true)) "not mixed 100+200+10+...")
     (assert-no-leftover-vars out "cost tabs"))
+  (suite "$FNC-PVP-INDEX$ only applies to the PVP tab")
+  (let [tables "{|
+! colspan=3 |Units
+|-
+! Level !! Unlock !! Damage
+|-
+| 1 || 2 || 10
+|-
+| 2 || 1 || 20
+|}
+{|
+! Level !! Got
+|-
+| 1 || $D$
+|}
+"
+        out (render-page (.. "<var>
+$D$ = Units.Damage
+$FNC-PVP-INDEX$ = Units.Unlock
+</var>
+<tabber>
+|-|Regular =
+" tables "|-|PVP =
+" tables "</tabber>") (mw._makeFrame) {})
+        (regular pvp) (out:match "Got\n|%-\n|1||(%d+).*Got\n|%-\n|1||(%d+)")]
+    (assert-eq regular "10" "Regular by Level")
+    (assert-eq pvp "20" "PVP by Unlock"))
   (suite "<tabber> inside of {{Tabber}} keeps the outer tab")
   (let [tab (fn [spikes]
               (.. "|<tabber>

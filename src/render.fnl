@@ -471,10 +471,13 @@
     (var cursor 1)
     (local tabs {:inner ""})
     (each [_ span (ipairs spans)]
-      (let [pre (content:sub cursor (- span.start 1))]
+      (let [pre (content:sub cursor (- span.start 1))
+            prefix (next-tab! pre tabs)
+            ast (wikitable.parse-table span.text)]
+        (set ast.index (config.index-overrides cfg.vars prefix))
         (table.insert pres pre)
-        (table.insert parsed (wikitable.parse-table span.text))
-        (table.insert prefixes (next-tab! pre tabs))
+        (table.insert parsed ast)
+        (table.insert prefixes prefix)
         (set cursor (+ span.stop 1))))
     (let [parse-cache {}
           page-cache (tablecache.build-page-cache parsed prefixes cfg)

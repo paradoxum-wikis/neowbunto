@@ -116,7 +116,7 @@
             name (or (and t (not= t "") t)
                      (and first-tab (not= tab first-tab) (. first-titles slot))
                      (table-name-of table-ast i))
-            idx (index-col table-ast cfg.index)
+            idx (index-col table-ast table-ast.index)
             cache (build-table-cache table-ast idx cfg)]
         (set (. n-by-tab tab) slot)
         ;; "" is notes before the tabber and not a tab as "" is truthy

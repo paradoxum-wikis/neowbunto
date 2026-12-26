@@ -177,12 +177,13 @@
                 (set bi (+ bi 1))))
             branch-map)))))
 
-(fn parse-index-overrides [raw]
-  (icollect [_ part (ipairs (parse-string-list (or raw "")))]
-    (let [(tname col) (part:match "^(.-)%.(.+)$")]
-      (if tname
-          {:table (trim tname) :col (trim col)}
-          {:table (trim part) :col nil}))))
+(fn index-overrides [vars prefix]
+  (let [key (get-var-key vars prefix "FNC-" "INDEX")]
+    (icollect [_ part (ipairs (parse-string-list (. vars key)))]
+      (let [(tname col) (part:match "^(.-)%.(.+)$")]
+        (if tname
+            {:table (trim tname) :col (trim col)}
+            {:table (trim part) :col nil})))))
 
 (fn parse-rofbug [vars key]
   ;; 2019/2020 carry fixed offsets
@@ -202,7 +203,6 @@
 (fn build-config [vars prefix]
   (let [prefix (or prefix "")
         schema-key (get-var-key vars prefix "FNC-" "SCHEMA")
-        index-key (get-var-key vars prefix "FNC-" "INDEX")
         schema (parse-schema (. vars schema-key))]
     {:vars vars
      :prefix prefix
@@ -211,7 +211,6 @@
                                    ""))
      :schema schema
      :branch-map (build-branch-map vars prefix)
-     :index (parse-index-overrides (. vars index-key))
      :formula-env (formula-env vars)}))
 
 (fn parse-page-config [text prefix]
@@ -224,6 +223,7 @@
  :config-name? config-name?
  :parse-vars parse-vars
  :get-var-key get-var-key
+ :index-overrides index-overrides
  :is-numeric-array-body is-numeric-array-body
  :parse-number-list parse-number-list
  :parse-schema parse-schema
