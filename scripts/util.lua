@@ -28,7 +28,7 @@ function util.read(path)
 end
 
 function util.write(path, s)
-	local f = assert(io.open(path, "w"), "write " .. path)
+	local f = assert(io.open(path, "wb"), "write " .. path)
 	f:write(s)
 	f:close()
 end
