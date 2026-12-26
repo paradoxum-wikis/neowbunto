@@ -1,7 +1,7 @@
 ;; Level -> row table cache
 
 (local {: parse-level-keys
-        : strip-cell-refs
+        : split-attrs
         : trim
         : index-col
         : parse-all-tables} (require :wikitable))
@@ -36,15 +36,10 @@
     (set t (pick-values 1 (t:gsub "<[^>]+>" ""))))
   (trim t))
 
-(fn coerce-cell [raw]
-  (let [n (tonumber raw)]
-    (if n
-        n
-        (if (raw:find "<" 1 true)
-            (let [clean (strip-cell-refs raw)
-                  cleaned (if (clean:find "<" 1 true) (strip-html clean) clean)]
-              (or (tonumber cleaned) cleaned))
-            (trim raw)))))
+(fn coerce-cell [cell]
+  (or (tonumber cell)
+      (let [text (strip-html (split-attrs cell))]
+        (or (tonumber text) text))))
 
 (fn apply-resolve [resolve-cell raw header row-so-far rof?]
   (let [v (resolve-cell raw header row-so-far rof?)]

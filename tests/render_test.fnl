@@ -531,6 +531,34 @@ $NEG$ = 0 - 5
     (assert-true (out:find "|1\n| -\n" 1 true) "dash")
     (assert-true (out:find "|2\n| +5%\n" 1 true) "plus")
     (assert-true (out:find "|3\n| -5\n" 1 true) "computed negative"))
+  (suite "cell attributes are not the value")
+  (let [wiki "<var>
+$X$ = Damage * 2
+$Y$ = Gun Stats.Damage * 3
+</var>
+{| class=\"wikitable\"
+! colspan=\"4\" | Gun Stats
+|-
+! Level !! style=\"width:10%\" | Damage !! X !! Y
+|-
+| rowspan=\"1\" | 4 || style=\"width:50px\" | 7 || $X$ || $Y$
+|}"
+        out (render-page wiki nil {:seed 1})]
+    (assert-true (out:find "||style=\"width:50px\" | 7||14||21" 1 true)
+                 "row and Table.Col read 7 and attrs are kept")
+    (assert-no-leftover-vars out "cell attrs"))
+  (suite "ROF toggle goes inside the cell attributes")
+  (let [out (render-page "<var>
+$FNC-ROFBUG$ = Firerate
+</var>
+{|
+! Level !! Firerate
+|-
+| 0 || style=\"width:50px\" | 1
+|}" nil {:seed 1})]
+    (assert-true (out:find "||style=\"width:50px\" | <span" 1 true) "attrs first")
+    (assert-true (out:find "\">1</span>" 1 true) "normal value")
+    (assert-true (out:find "\">1.025</span>" 1 true) "bugged value"))
   true)
 
 {:run run}

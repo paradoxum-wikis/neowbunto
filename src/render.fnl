@@ -422,7 +422,7 @@
                 (let [h (. headers col-idx)
                       h-key (. header-keys col-idx)]
                   (when (= h "Level")
-                    (let [keys (wikitable.parse-level-keys cell)]
+                    (let [keys (wikitable.parse-level-keys (wikitable.split-attrs cell))]
                       (if (> (length keys) 0)
                           (let [k0 (. keys 1)
                                 k0s (tostring k0)
@@ -449,22 +449,34 @@
                     (set v-norm (eval.expand-inline-expr v-norm ctx-n)))
                   (when (and has-rof (v-rof:find "{{#expr:" 1 true))
                     (set v-rof (eval.expand-inline-expr v-rof ctx-r)))
+                  ;; most cells are plain numbers
+                  (local num (tonumber v-norm))
+                  (local (value attrs)
+                         (if num v-norm (wikitable.split-attrs v-norm)))
+                  (local norm (or num (coerce-row-value value)))
+                  (var rof norm)
+                  (when has-rof
+                    (if (= v-rof v-norm)
+                        (set v-rof value)
+                        (do
+                          (set v-rof (wikitable.split-attrs v-rof))
+                          (set rof (coerce-row-value v-rof)))))
                   (when h
-                    (set-row-field! row-norm h h-key (coerce-row-value v-norm))
+                    (set-row-field! row-norm h h-key norm)
                     (when has-rof
-                      (set-row-field! row-rof h h-key (coerce-row-value v-rof))))
+                      (set-row-field! row-rof h h-key rof)))
                   (when (and has-rof h (. rof-cols h))
-                    (let [n (or (tonumber v-norm)
-                                (tonumber (v-norm:match "%d+%.?%d*")))]
+                    (let [n (or num (tonumber (value:match "%d+%.?%d*")))]
                       (when n
                         (let [rv (tablecache.rof-bug n rof-offset)]
                           (set-row-field! row-rof h h-key rv)
                           (set v-rof (fmt rv 3))))))
-                  (if (and has-rof (not= (tostring v-norm) (tostring v-rof)))
-                      (let [cell-id (next-cell-toggle! builder)]
-                        (set (. outc ci)
-                             (rof-cell-html cell-id (tostring v-norm)
-                                            (tostring v-rof))))
+                  (if (and has-rof (not= value v-rof))
+                      ;; attrs only work outside of spans
+                      (set (. outc ci)
+                           (.. (or attrs "")
+                               (rof-cell-html (next-cell-toggle! builder) value
+                                              v-rof)))
                       (set (. outc ci) v-norm))
                   (set col-idx (+ col-idx 1))))
               (let [row (table.concat outc "||" 1 (length cells))]

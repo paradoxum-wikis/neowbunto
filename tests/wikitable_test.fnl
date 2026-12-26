@@ -3,6 +3,7 @@
 (local {: suite : assert-eq : assert-true} (require :test_util))
 (local {: parse-level-keys
         : clean-header-text
+        : split-attrs
         : split-header-cells
         : split-row-cells
         : parse-table
@@ -141,6 +142,15 @@
   (suite "range level keys on a row")
   (let [t (parse-table "{|\n! Level !! Damage\n|-\n| 1-3 || 9\n|}" {})]
     (assert-eq (row-level-keys (. t.rows 1) "Level") [1 2 3] "1-3 expands"))
+  (suite "split-attrs")
+  (assert-eq (split-attrs "style=\"width:50px\" | 7") "7" "style")
+  (assert-eq (split-attrs "rowspan=2|$DPS$") "$DPS$" "unquoted")
+  (assert-eq (split-attrs "7") "7" "plain")
+  (assert-eq (split-attrs "{{Money|a=7}}") "{{Money|a=7}}" "template arg")
+  (assert-eq (split-attrs "[[File:A.png|link=B]] 7") "[[File:A.png|link=B]] 7"
+             "file link")
+  (let [t (parse-table "{|\n! Level !! style=\"width:50px\" | Damage\n|}" {})]
+    (assert-eq t.headers ["Level" "Damage"] "header attrs"))
   true)
 
 {:run run}

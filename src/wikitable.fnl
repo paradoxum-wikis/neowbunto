@@ -58,8 +58,16 @@
         ""
         name)))
 
+(fn split-attrs [cell]
+  ;; style="width:50px" | 7 gives 7 then the part before it
+  ;; = inside of {{a|b=c}} or [[a|b=c]] does not count
+  (if (find cell "=" 1 true)
+      (let [(attrs value) (cell:match "^([^|%[{<]*=[^|%[{<]*|%s*)(.*)$")]
+        (values (or value cell) attrs))
+      cell))
+
 (fn clean-header-text [cell]
-  (var h (trim cell))
+  (var h (split-attrs (trim cell)))
   (when (find h "<" 1 true)
     (set h (pick-values 1 (h:gsub "<ref[^>]*>.-</ref>" "")))
     (set h (pick-values 1 (h:gsub "<ref[^>]*/>" "")))
@@ -241,6 +249,7 @@
     (parse-level-keys raw)))
 
 {:trim trim
+ :split-attrs split-attrs
  :parse-level-keys parse-level-keys
  :clean-header-text clean-header-text
  :strip-cell-refs strip-cell-refs
