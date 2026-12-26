@@ -722,6 +722,25 @@ $X$ = Cost0 * 2
 | 0 || 5 || $X$
 |}" (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "||5||10\n" 1 true) "header is Cost0"))
+  (suite "TOTAL of a formula follows the tab")
+  (let [tbl "{|
+! Level !! Total
+|-
+| 3 || $TE$
+|}"
+        out (render-page (.. "<var>
+$EXP$ = {{#expr:Level * 1}}
+$PVP-EXP$ = {{#expr:Level * 100}}
+$TE$ = $FNC-TOTAL-EXP$
+</var>
+<tabber>
+|-|Regular=
+" tbl "
+|-|PVP=
+" tbl "
+</tabber>") (mw._makeFrame) {:seed 1})]
+    (assert-true (out:find "|3||6\n" 1 true) "Regular sums $EXP$")
+    (assert-true (out:find "|3||600\n" 1 true) "PVP sums $PVP-EXP$"))
   true)
 
 {:run run}

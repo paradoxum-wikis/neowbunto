@@ -402,7 +402,7 @@
     (for [i 0 ctx.level]
       (let [n (eval-at-level ctx i ast)]
         (when (not= (type n) :number)
-          (error (.. "eval: $FNC-TOTAL-" name "$ at level " (tostring i)
+          (error (.. "eval: $" name "$ at level " (tostring i)
                      " is not a number: " (tostring n))))
         (set total (+ total n))))
     total))
@@ -416,7 +416,8 @@
         (not (raw:find "%S"))
         (error (.. "eval: $FNC-TOTAL-" name
                    "$ has no numeric series or formula at " key))
-        (sum-formula-series ctx name))))
+        ;; $PVP-EXP$ on PVP tab instead of $EXP$
+        (sum-formula-series ctx (key:sub 2 -2)))))
 
 (fn binop [op lv rv]
   (case op
