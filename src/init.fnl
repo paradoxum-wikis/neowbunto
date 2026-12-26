@@ -40,4 +40,4 @@
         "'''Neowbunto''': No valid content found."
         (preprocess frame (render-page content frame)))))
 
-{: heeho : content-arg}
+{: heeho : content-arg : prepare-content}

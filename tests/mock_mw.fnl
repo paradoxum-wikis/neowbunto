@@ -64,6 +64,7 @@
             :addWarning (fn [])
             :language {:getContentLanguage get-content-language}
             :html {:create create-html}
+            :getCurrentFrame make-frame
             :title {:getCurrentTitle (fn [] {:text "TestPage"})}
             :uri {:encode (fn [s _] s)}
             :_makeFrame make-frame})

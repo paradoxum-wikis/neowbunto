@@ -15,6 +15,7 @@
 (local render-test (require :render_test))
 (local warnings-test (require :warnings_test))
 (local entry-test (require :entry_test))
+(local editor-test (require :editor_test))
 (local corpus-test (require :corpus_test))
 
 (print "\n[lexer]")
@@ -46,6 +47,9 @@
 
 (print "\n[entry]")
 (entry-test.run)
+
+(print "\n[editor]")
+(editor-test.run)
 
 (print "\n[exp / Level / #expr]")
 ((. (require :exp_level_test) :run))

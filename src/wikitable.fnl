@@ -117,11 +117,6 @@
   ;; but are actually converted anyway
   (split-row-cells (pick-values 1 (line:gsub "!!" "||"))))
 
-(fn extract-title [line]
-  ;; same cleanup as headers so "Sentry Stats$SREF$" -> "Sentry Stats"
-  (let [name (line:match "%|(.+)$")]
-    (when name (clean-header-text name))))
-
 (fn detect-branch [title branch-map]
   (or (and title (or (. branch-map title) (. branch-map (title:gsub "%s+" ""))))
       ""))
@@ -134,7 +129,7 @@
         header-cells []
         rows []
         line-cells []]
-    (var title nil)
+    (var title-cell nil)
     (var pending-cells nil)
 
     (fn flush-row []
@@ -149,7 +144,7 @@
             b (byte t 1)]
         (if (= b 33)
             (if (title-line? t)
-                (set title (extract-title t))
+                (set title-cell (t:match "%|%s*(.-)%s*$"))
                 (each [_ cell (ipairs (split-header-cells t))]
                   (table.insert header-cells cell)
                   (table.insert headers (clean-header-text cell))))
@@ -172,7 +167,13 @@
                           (set pending-cells merged))
                         (set pending-cells cells))))))))
     (flush-row)
-    {: title : headers : header-cells : rows : line-cells}))
+    ;; same cleanup as headers so "Sentry Stats$SREF$" -> "Sentry Stats"
+    {:title (and title-cell (clean-header-text title-cell))
+     : title-cell
+     : headers
+     : header-cells
+     : rows
+     : line-cells}))
 
 (fn find-table-spans [content]
   (let [out []
