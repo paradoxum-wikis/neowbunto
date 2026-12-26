@@ -1,6 +1,7 @@
 ;; FNC/FSE config + TOTAL* wiring
 
-(local {: suite : assert-eq : assert-true : assert-error} (require :test_util))
+(local {: suite : assert-eq : assert-true : assert-error : make-ctx}
+       (require :test_util))
 
 (local {: parse-vars
         : build-config
@@ -13,7 +14,7 @@
         : formula-env
         : config-name?} (require :config))
 
-(local {: eval-node : make-ctx : sum-total} (require :eval))
+(local {: eval-node : sum-total} (require :eval))
 (local {: parse-with-env : parse-var-env} (require :parser))
 
 (local electroshocker-var "<var>
@@ -142,7 +143,6 @@ $FSE-DETECTION$ = 3; ; 0
         ctx (make-ctx {:config cfg
                        :level 2
                        :vars vars
-                       :formula-asts cache
                        :parse-cache cache
                        :row {}})]
     (assert-eq (sum-total ctx "EXP") 60 "formula series")

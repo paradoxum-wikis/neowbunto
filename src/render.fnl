@@ -157,18 +157,19 @@
         (base:find "^FNC%-TOTAL%-.") (and pin-lvl (base:find "." 1 true)))))
 
 ;; free fn pcall(f, ...) so we do not alloc a closure per $VAR$
-(fn eval-known-var [name ctx formula-env parse-cache]
-  (eval.eval-node ctx (parser.parse-var name formula-env parse-cache [])))
+(fn eval-known-var [name ctx]
+  (eval.eval-node ctx
+                  (parser.parse-var name ctx.formula-env ctx.parse-cache [])))
 
-(fn eval-var-name [name ctx formula-env parse-cache]
+(fn eval-var-name [name ctx]
   ;; unknown -> nil (leave token)
   ;; known still pcall so one bad cell
   ;; (N/A, wikilinks) does not abort the whole page
-  (let [ast (. parse-cache name)
+  (let [ast (. ctx.parse-cache name)
         (ok res) (if ast
                      (pcall eval.eval-node ctx ast)
-                     (formula-name-evaluable? name formula-env)
-                     (pcall eval-known-var name ctx formula-env parse-cache)
+                     (formula-name-evaluable? name ctx.formula-env)
+                     (pcall eval-known-var name ctx)
                      ;; typo unless config key or prose between two $
                      (and (name:find "^%a[%w@-]*$")
                           (not (config.config-name? name)))
@@ -203,8 +204,6 @@
 ;; module-level so gsub-dollars gets one shared callback
 ;; only safe while eval never calls back into render
 (var xd-ctx nil)
-(var xd-env nil)
-(var xd-cache nil)
 (local xd-active {})
 
 (fn expand-token [name]
@@ -212,24 +211,22 @@
   ;; so the inner $A$ stays raw
   (if (. xd-active name)
       (warn! name "refers back to itself" xd-ctx)
-      (let [r (eval-var-name name xd-ctx xd-env xd-cache)]
+      (let [r (eval-var-name name xd-ctx)]
         (if (not= (type r) :string)
             (and r (fmt r))
             (find r "$" 1 true)
             (do
               (set (. xd-active name) true)
-              (let [out (gsub-dollars r xd-env expand-token)]
+              (let [out (gsub-dollars r xd-ctx.formula-env expand-token)]
                 (set (. xd-active name) nil)
                 out))
             r))))
 
-(fn expand-dollars [text ctx formula-env parse-cache]
+(fn expand-dollars [text ctx]
   ;; replacements are not scanned again
   ;; so expand-token recurses into them
   (set xd-ctx ctx)
-  (set xd-env formula-env)
-  (set xd-cache parse-cache)
-  (gsub-dollars text formula-env expand-token))
+  (gsub-dollars text ctx.formula-env expand-token))
 
 (fn hide-failed [name]
   ;; finalize-output would retry $NAME$ at level 0
@@ -240,60 +237,26 @@
 (fn coerce-row-value [v]
   (or (wikitable.scrape-number v) v))
 
-(fn make-eval-base [vars
-                    prefix
-                    formula-env
-                    parse-cache
-                    frame
-                    table-cache
-                    branch
-                    ?branch-map]
-  ;; COST/SCHEMA once per table not per cell
-  ;; tab-scope cache so same title i.e. Regular/PVP do not collide
-  (let [prefix (or prefix "")
-        costs (config.parse-number-list (or (. vars
-                                               (config.get-var-key vars prefix
-                                                                   "COST"))
-                                            ""))
-        schema (config.parse-schema (. vars
-                                       (config.get-var-key vars prefix "SCHEMA")))
-        bmap (or ?branch-map {})
-        tc (tablecache.scope-page-cache table-cache prefix)
-        cfg {:vars vars
-             :prefix prefix
-             :costs costs
-             :schema schema
-             :branch-map bmap
-             :formula-env formula-env}]
-    {:vars vars
+(fn tab-ctx [cfg prefix parse-cache frame page-cache]
+  ;; everything that eval reads
+  ;; COST/SCHEMA once per tab
+  (let [vars cfg.vars
+        costs (. vars (config.get-var-key vars prefix "COST"))]
+    {:row {}
+     :level 0
+     :branch ""
+     :ident-stack {}
+     :vars vars
      :prefix prefix
-     :formula-env formula-env
+     :formula-env cfg.formula-env
      :parse-cache parse-cache
-     :formula-asts parse-cache
      :frame frame
-     :table-cache tc
-     :branch (or branch "")
-     :branch-map bmap
-     :costs costs
-     :schema schema
-     :config cfg}))
-
-(fn build-eval-ctx [base row rof? lvl]
-  (eval.make-ctx {:row (or row {})
-                  :level (or lvl 0)
-                  :branch base.branch
-                  :rof? (or rof? false)
-                  :table-cache base.table-cache
-                  :frame base.frame
-                  :vars base.vars
-                  :prefix base.prefix
-                  :formula-env base.formula-env
-                  :parse-cache base.parse-cache
-                  :formula-asts base.formula-asts
-                  :costs base.costs
-                  :schema base.schema
-                  :branch-map base.branch-map
-                  :config base.config}))
+     ;; tab-scope cache so same title e.g. Regular/PVP do not collide
+     :table-cache (tablecache.scope-page-cache page-cache prefix)
+     :branch-map (config.build-branch-map vars prefix)
+     :costs (config.parse-number-list (or costs ""))
+     :schema (config.parse-schema (. vars
+                                     (config.get-var-key vars prefix "SCHEMA")))}))
 
 (fn set-row-field! [row header stripped value]
   (set (. row header) value)
@@ -307,38 +270,27 @@
     (set (. row k) nil))
   row)
 
-(fn process-table [tbl
-                   vars
-                   formula-env
-                   parse-cache
-                   rof-cols
-                   rof-offset
-                   branch-map
-                   frame
-                   builder
-                   table-cache
-                   prefix
-                   ?cached-base
-                   rc-names
-                   ?parsed]
+(fn process-table [tbl parsed ctx-n ctx-r cfg builder rc-names]
+  ;; ctx-r reads ROF bugged values
+  ;; and is nil without ROFBUG
   (let [headers []
         header-keys []
         out []
         recursion {}
-        parsed (or ?parsed (wikitable.parse-table tbl {} true))
         line-cells parsed.line-cells
         ;; shared with the page cache rows, never write into it
         outc []
-        rof-cols (or rof-cols {})
-        has-rof (next rof-cols)
-        branch (wikitable.detect-branch parsed.title branch-map)
-        base (or ?cached-base
-                 (make-eval-base vars prefix formula-env parse-cache frame
-                                 table-cache branch branch-map))
-        _ (set base.branch branch)
-        ctx-n (build-eval-ctx base {} false 0)
-        ctx-r (when has-rof (build-eval-ctx base {} true 0))
-        has-rc (next rc-names)]
+        formula-env ctx-n.formula-env
+        rof-cols cfg.rof-cols
+        row-rof (and ctx-r {})
+        has-rc (next rc-names)
+        branch (wikitable.detect-branch parsed.title ctx-n.branch-map)
+        where (if parsed.title
+                  (.. " in \"" parsed.title "\"")
+                  " in an untitled table")]
+    (each [_ ctx (ipairs [ctx-n ctx-r])]
+      (set ctx.branch branch)
+      (set ctx.where where))
     (var level -1)
     (var col-idx 1)
     ;; lines must be classified exactly like parse-table or li drifts
@@ -346,12 +298,6 @@
     (var row-norm {})
     (var spare-norm {})
     (var bound-norm nil)
-    (local row-rof (and has-rof {}))
-    (set ctx-n.where (if parsed.title
-                         (.. " in \"" parsed.title "\"")
-                         " in an untitled table"))
-    (when has-rof
-      (set ctx-r.where ctx-n.where))
     (var rc? false)
 
     (fn take-rc [name]
@@ -361,12 +307,15 @@
 
     (fn bind-row! []
       (set bound-norm row-norm)
+      (set ctx-n.row row-norm)
       ;; no Level column means level 0 like free text
-      (let [lvl (math.max level 0)]
-        (eval.bind-ctx! ctx-n row-norm false lvl)
-        (when has-rof
-          (eval.bind-ctx! ctx-r row-rof true lvl))))
+      (set ctx-n.level (math.max level 0))
+      (when ctx-r
+        (set ctx-r.row row-rof)
+        (set ctx-r.level ctx-n.level)))
 
+    ;; ctx still has last row of previous table
+    (bind-row!)
     (each [line (each-line tbl)]
       ;; split-row-cells trims the cells
       (let [t (if (. ws-byte (byte line 1)) (trim line) line)
@@ -381,11 +330,11 @@
                     (set row-norm (clear-row! spare-norm))
                     (set spare-norm old))
                   (clear-row! row-norm))
-              (when has-rof
+              (when ctx-r
                 (clear-row! row-rof))
               (when (>= level 0)
                 (set-row-field! row-norm "Level" "Level" level)
-                (when has-rof
+                (when ctx-r
                   (set-row-field! row-rof "Level" "Level" level)))
               (table.insert out line))
             (and (= b 33) (not (: (t:lower) :find "colspan" 1 true)))
@@ -397,8 +346,7 @@
                     (each [cell (: (.. norm "!!") :gmatch "([^!]*)!!")]
                       (let [hc (trim cell)]
                         (when (not= hc "")
-                          (let [temp (expand-dollars hc ctx-n formula-env
-                                                     parse-cache)
+                          (let [temp (expand-dollars hc ctx-n)
                                 clean (wikitable.clean-header-text temp)]
                             (when (not= clean "")
                               (table.insert headers clean)
@@ -439,21 +387,19 @@
                                      (+ level 1))))
                           (set level (or (tonumber cell) (+ level 1)))))
                     (set-row-field! row-norm "Level" "Level" level)
-                    (when has-rof
+                    (when ctx-r
                       (set-row-field! row-rof "Level" "Level" level))
                     (bind-row!))
                   (var v-norm cell)
                   (var v-rof cell)
                   ;; dual expand only with ROF as formulas may read things like Firerate_ROF
                   (when (cell:find "$" 1 true)
-                    (set v-norm
-                         (expand-dollars cell ctx-n formula-env parse-cache))
-                    (when has-rof
-                      (set v-rof
-                           (expand-dollars cell ctx-r formula-env parse-cache))))
+                    (set v-norm (expand-dollars cell ctx-n))
+                    (when ctx-r
+                      (set v-rof (expand-dollars cell ctx-r))))
                   (when (v-norm:find "{{#expr:" 1 true)
                     (set v-norm (eval.expand-inline-expr v-norm ctx-n)))
-                  (when (and has-rof (v-rof:find "{{#expr:" 1 true))
+                  (when (and ctx-r (v-rof:find "{{#expr:" 1 true))
                     (set v-rof (eval.expand-inline-expr v-rof ctx-r)))
                   ;; most cells are plain numbers
                   (local num (tonumber v-norm))
@@ -461,7 +407,7 @@
                          (if num v-norm (wikitable.split-attrs v-norm)))
                   (local norm (or num (coerce-row-value value)))
                   (var rof norm)
-                  (when has-rof
+                  (when ctx-r
                     (if (= v-rof v-norm)
                         (set v-rof value)
                         (do
@@ -469,13 +415,13 @@
                           (set rof (coerce-row-value v-rof)))))
                   (when h
                     (set-row-field! row-norm h h-key norm)
-                    (when has-rof
+                    (when ctx-r
                       (set-row-field! row-rof h h-key rof)))
-                  (when (and has-rof h (. rof-cols h) (= (type norm) :number))
-                    (let [rv (tablecache.rof-bug norm rof-offset)]
+                  (when (and ctx-r h (. rof-cols h) (= (type norm) :number))
+                    (let [rv (tablecache.rof-bug norm cfg.rof-offset)]
                       (set-row-field! row-rof h h-key rv)
                       (set v-rof (fmt rv 3))))
-                  (if (and has-rof (not= value v-rof))
+                  (if (and ctx-r (not= value v-rof))
                       ;; attrs only work outside of spans
                       (set (. outc ci)
                            (.. (or attrs "")
@@ -486,9 +432,8 @@
               (var row (table.concat outc "||" 1 (length cells)))
               (when (next failed)
                 (set row (gsub-dollars row formula-env hide-failed)))
-              (do
-                ;; glued |- |+ |} are row / caption / end instead of cell
-                (table.insert out (.. (if (row:find "^[-+}]") "| " "|") row))))
+              ;; glued |- |+ |} are row / caption / end instead of cell
+              (table.insert out (.. (if (row:find "^[-+}]") "| " "|") row)))
             (table.insert out line))))
     (table.concat out "\n")))
 
@@ -497,136 +442,94 @@
       (attrs:match (.. attr-name "%s*=%s*'([^']+)'"))
       (attrs:match (.. attr-name "%s*=%s*([^%s\"'/>]+)"))))
 
-(fn finalize-output [o vars formula-env parse-cache opts]
+(fn finalize-output [o ctx]
   ;; free-text $VAR$ (Help: "... is $EQ$!") + leftovers after table expand
   ;; same $...$ scan as expand-dollars
   ;; repeated <ref> is full once then <ref name/>
-  (let [opts (or opts {})
-        token-count {}
-        ref-seen {}
-        base (make-eval-base vars (or opts.prefix "") formula-env parse-cache
-                             opts.frame (or opts.table-cache {}) ""
-                             (or opts.branch-map {}))
-        ctx (build-eval-ctx base {} false 0)]
-    (if (not (o:find "$" 1 true))
-        o
-        (do
-          (gsub-dollars o formula-env
-                        (fn [name]
-                          (set (. token-count name)
-                               (+ (or (. token-count name) 0) 1))))
-          (gsub-dollars o formula-env
-                        (fn [name]
-                          (let [r (eval-var-name name ctx formula-env
-                                                 parse-cache)]
-                            (if (= r nil)
-                                ;; unevaluable FNC-* config keys are not display text
-                                (when (name:match "^FNC%-") "")
-                                (= (type r) :number)
-                                (fmt r)
-                                (do
-                                  (local str (tostring r))
-                                  (let [(ref-attrs ref-content) (str:match "^%s*<ref%s*([^>]*)>(.-)</ref>%s*$")]
-                                    (if (and ref-attrs
-                                             (> (. token-count name) 1))
-                                        (let [bare (pick-values 1
-                                                                (name:gsub "[^%a%d]"
-                                                                           ""))
-                                              ref-name (or (get-attr ref-attrs
-                                                                     "name")
-                                                           (bare:lower))
-                                              ref-group (get-attr ref-attrs
-                                                                  "group")
-                                              group-attr (if ref-group
-                                                             (.. " group=\""
-                                                                 ref-group "\"")
-                                                             "")
-                                              count (+ (or (. ref-seen name) 0)
-                                                       1)]
-                                          (set (. ref-seen name) count)
-                                          (if (= count 1)
-                                              (.. "<ref" group-attr " name=\""
-                                                  ref-name "\">" ref-content
-                                                  "</ref>")
-                                              (.. "<ref" group-attr " name=\""
-                                                  ref-name "\"/>")))
-                                        (if (str:find "$" 1 true)
-                                            (expand-dollars (.. "$" name "$")
-                                                            ctx formula-env
-                                                            parse-cache)
-                                            str))))))))))))
+  (let [uses {}
+        named {}]
+    (gsub-dollars o ctx.formula-env
+                  (fn [name]
+                    (set (. uses name) (+ (or (. uses name) 0) 1))))
+    (gsub-dollars o ctx.formula-env
+                  (fn [name]
+                    (let [r (eval-var-name name ctx)]
+                      (if (= r nil)
+                          ;; unevaluable FNC-* config keys are not display text
+                          (when (name:find "^FNC%-") "")
+                          (= (type r) :number)
+                          (fmt r)
+                          (let [(attrs body) (when (> (. uses name) 1)
+                                               (r:match "^%s*<ref%s*([^>]*)>(.-)</ref>%s*$"))]
+                            (if attrs
+                                (let [group (get-attr attrs "group")
+                                      group-attr (if group
+                                                     (.. " group=\"" group "\"")
+                                                     "")
+                                      ref-name (or (get-attr attrs "name")
+                                                   (: (name:gsub "[^%a%d]" "")
+                                                      :lower))
+                                      tag (.. "<ref" group-attr " name=\""
+                                              ref-name "\"")]
+                                  (if (. named name)
+                                      (.. tag "/>")
+                                      (do
+                                        (set (. named name) true)
+                                        (.. tag ">" body "</ref>"))))
+                                (find r "$" 1 true)
+                                (expand-dollars (.. "$" name "$") ctx)
+                                r))))))))
 
-(fn build-out [content vars cfg frame builder]
-  (let [formula-env (or (and cfg cfg.formula-env) (config.formula-env vars))
-        parse-cache {}
-        rof-cols (or (and cfg cfg.rof-cols) {})
-        rof-offset (and cfg cfg.rof-offset)
-        prefix0 (or (and cfg cfg.prefix) "")
-        page-bmap (or (and cfg cfg.branch-map) {})
-        spans (wikitable.find-table-spans content)
+(fn build-out [content cfg frame builder]
+  (let [spans (wikitable.find-table-spans content)
         parsed []
-        table-prefixes []
+        prefixes []
         pres []
-        base-cache {}
-        rc-names (collect [k v (pairs vars)]
+        rc-names (collect [k v (pairs cfg.vars)]
                    (when (= v "$FNC-RECURSION$")
                      (values (k:sub 2 -2) true)))
-        result []
-        n (length content)]
+        result []]
     ;; $FNC-RECURSION$ works without alias too
     (when (content:find "$FNC-RECURSION$" 1 true)
       (set (. rc-names "FNC-RECURSION") true))
     ;; prefixes while parsing
     ;; register needs them before process-table
     (var cursor 1)
-    (var last-prefix "")
+    (var prefix "")
     (each [_ span (ipairs spans)]
-      (let [pre (if (< cursor span.start)
-                    (content:sub cursor (- span.start 1))
-                    "")
-            extracted (extract-prefix pre)
-            prefix (if (not= extracted "") extracted last-prefix)]
-        (when (not= extracted "")
-          (set last-prefix extracted))
+      (let [pre (content:sub cursor (- span.start 1))
+            tab (extract-prefix pre)]
+        (when (not= tab "")
+          (set prefix tab))
         (table.insert pres pre)
-        (table.insert parsed (wikitable.parse-table span.text page-bmap true))
-        (table.insert table-prefixes prefix)
+        (table.insert parsed (wikitable.parse-table span.text {} true))
+        (table.insert prefixes prefix)
         (set cursor (+ span.stop 1))))
-    (let [page-cache (tablecache.build-page-cache parsed
-                                                  {:prefix prefix0
-                                                   :table-prefixes table-prefixes
-                                                   :index-overrides (or (and cfg
-                                                                             cfg.index)
-                                                                        [])
-                                                   :rof-cols rof-cols
-                                                   :rof-offset rof-offset})]
+    (let [parse-cache {}
+          page-cache (tablecache.build-page-cache parsed
+                                                  {:table-prefixes prefixes
+                                                   :index-overrides cfg.index
+                                                   :rof-cols cfg.rof-cols
+                                                   :rof-offset cfg.rof-offset})
+          tabs {}]
       (each [i span (ipairs spans)]
-        (let [pre (. pres i)
-              prefix (. table-prefixes i)]
-          ;; free text kept raw until finalize-output (needs ref counts)
-          (when (not= pre "")
-            (table.insert result pre))
-          (let [cached-base (. base-cache prefix)
-                branch-map (if cached-base
-                               cached-base.branch-map
-                               (config.build-branch-map vars prefix))
-                base (or cached-base
-                         (make-eval-base vars prefix formula-env parse-cache
-                                         frame page-cache "" branch-map))
-                _ (set (. base-cache prefix) base)
-                processed (process-table span.text vars formula-env parse-cache
-                                         rof-cols rof-offset branch-map frame
-                                         builder page-cache prefix base rc-names
-                                         (. parsed i))]
-            (table.insert result processed))))
-      (when (<= cursor n)
-        (table.insert result (content:sub cursor)))
-      (let [o (trim (finalize-output (table.concat result) vars formula-env
-                                     parse-cache
-                                     {:frame frame
-                                      :table-cache page-cache
-                                      :prefix prefix0
-                                      :branch-map page-bmap}))]
+        ;; free text kept raw until finalize-output (needs ref counts)
+        (table.insert result (. pres i))
+        (let [prefix (. prefixes i)]
+          (when (not (. tabs prefix))
+            (let [ctx-n (tab-ctx cfg prefix parse-cache frame page-cache)
+                  ctx-r (when (next cfg.rof-cols)
+                          (collect [k v (pairs ctx-n)] k v))]
+              (when ctx-r
+                (set ctx-r.rof? true))
+              (set (. tabs prefix) [ctx-n ctx-r])))
+          (let [[ctx-n ctx-r] (. tabs prefix)]
+            (table.insert result
+                          (process-table span.text (. parsed i) ctx-n ctx-r cfg
+                                         builder rc-names)))))
+      (table.insert result (content:sub cursor))
+      (let [ctx (tab-ctx cfg cfg.prefix parse-cache frame page-cache)
+            o (trim (finalize-output (table.concat result) ctx))]
         (if (next failed)
             (pick-values 1 (o:gsub "\1" "$"))
             o)))))
@@ -669,11 +572,10 @@
             (set failed {})
             (warm-format-num!))
         (cfg is-fse) (config.parse-page-config content (or opts.prefix ""))
-        vars cfg.vars
         body (strip-var-blocks content)
         has-rof (next cfg.rof-cols)
         builder (new-toggle-builder opts.seed)
-        out (build-out body vars cfg frame builder)
+        out (build-out body cfg frame builder)
         fse? (or is-fse opts.is-fse)]
     ;; FSE-only where empty wrapper shell + body sibling
     (if has-rof

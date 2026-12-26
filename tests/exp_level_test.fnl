@@ -109,7 +109,6 @@ $R$ = $FNC-RECURSION$
                            :vars vars
                            :formula-env env
                            :parse-cache cache
-                           :formula-asts cache
                            :level lvl
                            :row {"Level" lvl}})]
         (assert-eq (sum-total ctx "EXP") expected
@@ -123,7 +122,6 @@ $R$ = $FNC-RECURSION$
                        :vars vars
                        :formula-env env
                        :parse-cache cache
-                       :formula-asts cache
                        :config {:vars vars :formula-env env}})]
     (assert-eq (eval-node ctx (. cache "TE")) 104 "TE@2"))
   (suite "render Levels table (recursion + EXP + TE)")

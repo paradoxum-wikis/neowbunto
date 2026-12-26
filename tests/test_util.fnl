@@ -1,7 +1,5 @@
 ;; assertion helpers for unit suites
 
-(local eval (require :eval))
-
 (var passed 0)
 (var failed 0)
 (var current-suite "")
@@ -93,9 +91,23 @@
         (set passed (+ passed 1)))))
 
 (fn make-ctx [opts]
-  ;; #invoke always comes with a frame
-  (let [ctx (eval.make-ctx opts)]
-    (set ctx.frame (or ctx.frame (mw._makeFrame)))
+  ;; render's tab-ctx with defaults
+  ;; where opts win over opts.config
+  (let [ctx {:row {}
+             :level 0
+             :branch ""
+             :ident-stack {}
+             :vars {}
+             :prefix ""
+             :formula-env {}
+             :parse-cache {}
+             :frame (mw._makeFrame)
+             :table-cache {}
+             :branch-map {}
+             :costs []}]
+    (each [_ from (ipairs [(or opts.config {}) opts])]
+      (each [k v (pairs from)]
+        (set (. ctx k) v)))
     ctx))
 
 (fn summary []

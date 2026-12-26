@@ -1,6 +1,8 @@
 ;; table cache build + cache-get
 
-(local {: suite : assert-eq : assert-near : assert-true} (require :test_util))
+(local {: suite : assert-eq : assert-near : assert-true : make-ctx}
+       (require :test_util))
+
 (local {: parse-table : parse-all-tables} (require :wikitable))
 (local {: build-table-cache
         : build-page-cache
@@ -9,7 +11,7 @@
         : rof-bug
         : scope-page-cache} (require :tablecache))
 
-(local {: eval-node : make-ctx} (require :eval))
+(local {: eval-node} (require :eval))
 (local {: parse-with-env} (require :parser))
 (local {: parse-page-config} (require :config))
 

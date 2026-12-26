@@ -117,7 +117,7 @@ $FNC-COST$ = 100
         (cfg _) (parse-page-config wiki "")
         body (strip-var-blocks wiki)
         builder (new-toggle-builder 99)
-        out (build-out body cfg.vars cfg nil builder)]
+        out (build-out body cfg (mw._makeFrame) builder)]
     (assert-true (out:find "mw-customcollapsible-" 1 true) "has collapsibles")
     (assert-true (out:find "0.75" 1 true) "norm firerate present")
     (assert-true (> builder.cell-count 0) "cells toggled")
@@ -706,6 +706,22 @@ $REF$ = <ref>note</ref>
 | 1 || $COST$
 |}" (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "|1||25\n" 1 true) "branch A at level 1"))
+  (suite "headers do not see the row of the previous table")
+  (let [out (render-page "<var>
+$H$ = Level + 0
+$X$ = Cost0 * 2
+</var>
+{|
+! Level !! Damage
+|-
+| 3 || 7
+|}
+{|
+! Level !! Cost$H$ !! X
+|-
+| 0 || 5 || $X$
+|}" (mw._makeFrame) {:seed 1})]
+    (assert-true (out:find "||5||10\n" 1 true) "header is Cost0"))
   true)
 
 {:run run}

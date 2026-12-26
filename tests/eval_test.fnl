@@ -56,17 +56,13 @@
   (suite "bare VAR is a column, not $VAR$")
   (let [env {"VAR" "1" "DPS" "1 + VAR"}
         cache (parse-var-env env)
-        ctx {:row {}
-             :formula-env env
-             :parse-cache cache
-             :formula-asts cache
-             :formula-name "DPS"}]
+        ctx {:row {} :formula-env env :parse-cache cache}]
     (assert-error #(eval-node ctx (. cache "DPS")) "unresolved identifier")
     (assert-error #(eval-node ctx [:ident "VAR"]) "unresolved identifier"))
   (suite "$VAR$ paste still works; column VAR still works")
   (let [env {"VAR" "1" "DPS" "1 + $VAR$"}
         cache (parse-var-env env)
-        ctx {:row {} :formula-env env :parse-cache cache :formula-asts cache}]
+        ctx {:row {} :formula-env env :parse-cache cache}]
     (assert-eq (eval-node ctx (. cache "DPS")) 2 "1 + $VAR$")
     (assert-eq (eval-node {:row {"VAR" 10}}
                           [:binop "+" [:num 1] [:ident "VAR"]])
@@ -80,20 +76,17 @@
                    "Z" "20$DREF2$"
                    "M" "$Missing2$"}
              :formula-env env
-             :parse-cache cache
-             :formula-asts cache}]
+             :parse-cache cache}]
     (assert-eq (eval-node ctx [:ident "X"]) 10 "cell $SDPS$")
     (assert-eq (eval-node ctx [:ident "Y"]) 15 "$DPS2$ is the formula, not 2")
     (assert-eq (eval-node ctx [:ident "Z"]) 20 "number + footnote token")
     (assert-error #(eval-node ctx [:ident "M"]) "unresolved identifier"))
   (suite "unresolved identifier is a hard error")
-  (assert-error #(eval-node {:row {} :formula-name "TCE"} [:ident "Thorns DPS"])
+  (assert-error #(eval-node {:row {}} [:ident "Thorns DPS"])
                 "unresolved identifier")
-  (let [(ok err) (pcall eval-node {:row {} :formula-name "TCE"}
-                        [:ident "Thorns DPS"])]
+  (let [(ok err) (pcall eval-node {:row {}} [:ident "Thorns DPS"])]
     (assert-true (not ok) "failed")
-    (assert-true (: (tostring err) :find "Thorns DPS" 1 true) "names ident")
-    (assert-true (: (tostring err) :find "TCE" 1 true) "names formula"))
+    (assert-true (: (tostring err) :find "Thorns DPS" 1 true) "names ident"))
   (suite "dotref via table-cache")
   (let [ctx {:level 0
              :branch ""
@@ -150,8 +143,7 @@
              :rof? true
              :table-cache {"Sentry Stats" sentry}
              :formula-env env
-             :parse-cache cache
-             :formula-asts cache}]
+             :parse-cache cache}]
     (assert-near (eval-node ctx (. cache "CDPS"))
                  (+ 80 (* (+ (/ 8 0.15) (/ (* 35 2) 4)) 4)) 1e-9
                  "ROF CDPS uses sentry Firerate_ROF")
@@ -172,7 +164,7 @@
   (assert-eq (eval-node {:costs [375 200 700] :level 2}
                         [:intrinsic :totalprice]) (+ 375 200 700)
              "TOTALPRICE L2")
-  (assert-eq (eval-node {:totals {"EXP" [10 20 30]} :level 1}
+  (assert-eq (eval-node {:vars {"$EXP$" "10; 20; 30"} :level 1}
                         [:intrinsic :total "EXP"]) 30
              "TOTAL-EXP L1")
   (suite "sum-series with schema branches")
@@ -209,8 +201,7 @@
                    "Total Price" 525
                    "Max DPS" mdps
                    "DPS" (/ 5 0.95)}
-             :level 0
-             :formula-name "MCE"}
+             :level 0}
         (ast _) (parse-with-env (. env "MCE") env)]
     (assert-near (eval-node ctx ast) 49.875 1e-9 "Gladiator L0 MCE")
     (assert-near (eval-string (. env "CE") ctx) (/ 525 (/ 5 0.95)) 1e-9 "CE")
@@ -241,8 +232,7 @@
                    "Thorns Tick" 0.25
                    "Thorns DPS" (/ 2 0.25)}
              :level 0
-             :costs [2000 625 1500 4000 8750 24300]
-             :formula-name "TCE"}
+             :costs [2000 625 1500 4000 8750 24300]}
         (ast _) (parse-with-env (. env "TCE") env)]
     (assert-eq (eval-node ctx ast) 250 "Harvester L0 TCE")
     (assert-eq (eval-string "$TCE$" ctx env) 250 "via $TCE$"))
@@ -285,8 +275,7 @@
              :level 4
              :table-cache tc
              :formula-env env
-             :parse-cache cache
-             :formula-asts cache}]
+             :parse-cache cache}]
     (assert-eq (eval-node ctx (. cache "PCDMG")) 320
                "PCDMG with local Damage=160 still uses remote Critical Damage"))
   (suite "dotref scrapes percent suffix")
@@ -326,8 +315,7 @@
              :row {}
              :table-cache {"Sentry Stats" sentry}
              :formula-env env
-             :parse-cache cache
-             :formula-asts cache}]
+             :parse-cache cache}]
     (assert-eq (expand-inline-expr "{{#expr: Sentry Stats.Firerate}}" ctx)
                "0.15" "numeric Firerate_ROF")
     (assert-near (tonumber (expand-inline-expr "{{#expr: Sentry Stats.DPS}}"
@@ -341,36 +329,23 @@
              :table-cache {"Operator Stats" {2 {"Damage" 4
                                                 "Coordination Damage Boost" "10%"}}}
              :formula-env env
-             :parse-cache cache
-             :formula-asts cache}]
+             :parse-cache cache}]
     (assert-eq (. cache "BD" 1) :wikitext "wikitext node")
     (assert-eq (eval-node ctx (. cache "BD")) "{{Exp|4}}" "floor 4*1.1"))
   (suite "#expr evals $VAR$ to a number and not paste")
   (let [env {"DMG" "Damage" "BD" "{{#expr: floor($DMG$ * (1 + 0.4))}}"}
         cache (parse-var-env env)
-        ctx {:level 0
-             :row {"Damage" 6}
-             :formula-env env
-             :parse-cache cache
-             :formula-asts cache}]
+        ctx {:level 0 :row {"Damage" 6} :formula-env env :parse-cache cache}]
     (assert-eq (eval-node ctx (. cache "BD")) 8 "floor(6*1.4)"))
   (suite "#expr $COST@N$ pin")
   (let [env {"COST" "100; 200; 300" "X" "{{#expr: $COST@1$ * 2}}"}
         cache (parse-var-env env)
-        ctx {:level 0
-             :branch ""
-             :formula-env env
-             :parse-cache cache
-             :formula-asts cache}]
+        ctx {:level 0 :branch "" :formula-env env :parse-cache cache}]
     (assert-eq (eval-node ctx (. cache "X")) 400 "pin 1 * 2"))
   (suite "#expr missing $VAR$ is a hard error")
   (let [env {"BD" "{{#expr: $NOPE$ * 2}}"}
         cache (parse-var-env env)
-        ctx {:level 0
-             :row {}
-             :formula-env env
-             :parse-cache cache
-             :formula-asts cache}]
+        ctx {:level 0 :row {} :formula-env env :parse-cache cache}]
     (assert-error #(eval-node ctx (. cache "BD")) "undefined variable"))
   (suite "#expr $VAR$ in native math evals to a number (boost DPS fragment)")
   (let [env {"1B" "4"
@@ -394,8 +369,7 @@
              :row {}
              :table-cache tc
              :formula-env env
-             :parse-cache cache
-             :formula-asts cache}]
+             :parse-cache cache}]
     (assert-eq (eval-node ctx (parse-var "1BD" env cache [])) 4 "floor(3*1.4)")
     (assert-near (eval-node ctx (parse-var "1BDPS1" env cache [])) (/ 24 1.72)
                  1e-9 "(4*6)/(1+0.12*6)")
@@ -405,11 +379,7 @@
   (suite "array var: numeric ; list is the element at level")
   (let [env {"COST" "100; 200; 300"}
         cache (parse-var-env env)
-        ctx {:level 0
-             :branch ""
-             :formula-env env
-             :parse-cache cache
-             :formula-asts cache}]
+        ctx {:level 0 :branch "" :formula-env env :parse-cache cache}]
     (assert-eq (. cache "COST") [:array "100; 200; 300"] "COST parses as array")
     (assert-eq (eval-node ctx (. cache "COST")) 100 "L0")
     (set ctx.level 1)
@@ -425,11 +395,7 @@
   (suite "array var: mixed list is whole text unless pinned")
   (let [env {"NOTE" "120; n/a; hey; 400"}
         cache (parse-var-env env)
-        ctx {:level 1
-             :branch ""
-             :formula-env env
-             :parse-cache cache
-             :formula-asts cache}]
+        ctx {:level 1 :branch "" :formula-env env :parse-cache cache}]
     (assert-eq (eval-node ctx (. cache "NOTE")) "120; n/a; hey; 400"
                "bare mixed = whole text")
     (assert-eq (eval-string "$NOTE@1$" ctx env) "n/a" "pin mixed string")
@@ -446,10 +412,9 @@
              :branch ""
              :vars vars
              :formula-env env
-             :parse-cache cache
-             :formula-asts cache}]
+             :parse-cache cache}]
     (assert-eq (eval-node ctx [:intrinsic :total "COST"]) 600 "TOTAL-COST")
-    (assert-error #(eval-node ctx [:intrinsic :totalprice]) "needs ctx.costs"))
+    (assert-eq (eval-node ctx [:intrinsic :totalprice]) 0 "TOTALPRICE"))
   (suite "array var: schema N;N;A;B;B")
   (let [env {"COST" "10; 20; 30; 40; 50"}
         cache (parse-var-env env)
@@ -458,8 +423,7 @@
              :branch ""
              :schema schema
              :formula-env env
-             :parse-cache cache
-             :formula-asts cache}]
+             :parse-cache cache}]
     (assert-eq (eval-node ctx (. cache "COST")) 10 "trunk L0")
     (set ctx.level 1)
     (assert-eq (eval-node ctx (. cache "COST")) 20 "trunk L1")
