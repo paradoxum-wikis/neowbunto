@@ -17,7 +17,11 @@ jobs:
               with:
                   luaVersion: "5.1.5"
 
+            - uses: oven-sh/setup-bun@v2
+
             - name: Setup
               run: ./fnl.sh setup
             - name: Run tests
               run: ./fnl.sh test
+            - name: Compare the JS module with Lua
+              run: ./fnl.sh jstest
