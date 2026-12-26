@@ -42,39 +42,22 @@
       (mw.addWarning (.. "'''Neowbunto''': "
                          (mw.text.nowiki (.. "$" name "$" place ": " reason)))))))
 
-;; formatNum is a PHP bridge
-;; warm once per page
-(var cached-format-num false)
-(var format-memo {})
-(local format-strs {2 "%.2f" 3 "%.3f"})
-
-(fn warm-format-num! []
-  (when (= cached-format-num false)
-    (let [lang (and mw mw.language (mw.language.getContentLanguage))]
-      (set cached-format-num (if (and lang lang.formatNum)
-                                 (fn [n] (lang:formatNum n))
-                                 nil))))
-  cached-format-num)
+(local content-lang (mw.language.getContentLanguage))
+(local format-memo {})
 
 (fn strip-zeros [raw]
   (if (= (byte raw -1) 48)
       (pick-values 1 (raw:gsub "%.?0+$" ""))
       raw))
 
-(fn fmt [n dec]
-  (if (not= (type n) :number)
-      (tostring n)
-      (do
-        (when (= cached-format-num false)
-          (warm-format-num!))
-        (let [d (or dec 2)
-              raw (: (or (. format-strs d) (.. "%." d "f")) :format n)]
-          (if cached-format-num
-              (or (. format-memo raw)
-                  (let [out (cached-format-num (tonumber (strip-zeros raw)))]
-                    (set (. format-memo raw) out)
-                    out))
-              (tostring (tonumber (strip-zeros raw))))))))
+(fn fmt [n ?pattern]
+  ;; formatNum is a PHP bridge
+  ;; so once per distinct number
+  (let [raw (: (or ?pattern "%.2f") :format n)]
+    (when (not (. format-memo raw))
+      (set (. format-memo raw)
+           (content-lang:formatNum (tonumber (strip-zeros raw)))))
+    (. format-memo raw)))
 
 (fn extract-prefix [pre-text]
   (var last "")
@@ -117,21 +100,16 @@
 (fn history-page? []
   ;; never show .open-se on /History
   ;; not until I add historical data support for SE, at least
-  (let [title (and mw mw.title (mw.title.getCurrentTitle))
-        page-name (or (and title title.text) "")]
-    (and (not= page-name "") (page-name:find "/History" 1 true) true)))
+  (let [title (mw.title.getCurrentTitle)]
+    (title.text:find "/History" 1 true)))
 
 (fn make-editor-btn-html [is-fse]
-  (if (or (not is-fse) (history-page?))
-      nil
-      (let [title (and mw mw.title (mw.title.getCurrentTitle))
-            page-name (or (and title title.text) "TestPage")
-            enc (if (and mw mw.uri mw.uri.encode)
-                    (mw.uri.encode page-name "PATH")
-                    page-name)]
-        ;; see [[MediaWiki:Shared.css]] for class
-        (.. "<div class=\"wds-button open-se\">" "[https://se.tds.wiki/tower/"
-            enc " Open in Statistics Editor]" "</div>"))))
+  (when (and is-fse (not (history-page?)))
+    (let [title (mw.title.getCurrentTitle)]
+      ;; see [[MediaWiki:Shared.css]] for class
+      (.. "<div class=\"wds-button open-se\">" "[https://se.tds.wiki/tower/"
+          (mw.uri.encode title.text "PATH") " Open in Statistics Editor]"
+          "</div>"))))
 
 (fn wrap-rofbug [table-out builder is-fse]
   (let [label-id (.. builder.id "-label")
@@ -414,7 +392,7 @@
                   (when (and ctx-r h (. rof-cols h) (= (type norm) :number))
                     (let [rv (tablecache.rof-bug norm cfg.rof-offset)]
                       (set-row-field! row-rof h h-key rv)
-                      (set v-rof (fmt rv 3))))
+                      (set v-rof (fmt rv "%.3f"))))
                   (if (and ctx-r (not= value v-rof))
                       ;; attrs only work outside of spans
                       (set (. outc ci)
@@ -555,12 +533,8 @@
     (table.concat out)))
 
 (fn render-page [content frame ?opts]
+  (set failed {})
   (let [opts (or ?opts {})
-        _ (do
-            (set cached-format-num false)
-            (set format-memo {})
-            (set failed {})
-            (warm-format-num!))
         (cfg is-fse) (config.parse-page-config content (or opts.prefix ""))
         body (strip-var-blocks content)
         has-rof (next cfg.rof-cols)

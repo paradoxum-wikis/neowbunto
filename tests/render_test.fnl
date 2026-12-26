@@ -25,9 +25,9 @@
 
 (fn run []
   (suite "fmt strips trailing zeros")
-  (assert-eq (fmt 1.5 2) "1.5" "1.5")
-  (assert-eq (fmt 2 2) "2" "2")
-  (assert-eq (fmt "x") "x" "passthrough")
+  (assert-eq (fmt 1.5) "1.5" "1.5")
+  (assert-eq (fmt 2) "2" "2")
+  (assert-eq (fmt 0.125 "%.3f") "0.125" "3 digits")
   (suite "toggle builder allocates cell ids and classes")
   (let [b (new-toggle-builder 42)
         id1 (next-cell-toggle! b)
