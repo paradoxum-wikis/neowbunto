@@ -32,7 +32,7 @@
 ;; $VAR$ names that warned on this page
 (var failed {})
 
-(fn warn! [name reason ctx]
+(fn warn! [name reason ctx ?text]
   ;; only shows above edit preview
   ;; bad formula fails on every row
   ;; so its first error is enough
@@ -40,7 +40,9 @@
     (set (. failed name) true)
     (let [place (if ctx.where (.. " at level " ctx.level ctx.where) "")]
       (mw.addWarning (.. "'''Neowbunto''': "
-                         (mw.text.nowiki (.. "$" name "$" place ": " reason)))))))
+                         (mw.text.nowiki (.. "$" name "$" place ": " reason)))
+                     ;; only the Statistics Editor reads these
+                     name ?text))))
 
 (local content-lang (mw.language.getContentLanguage))
 (local format-memo {})
@@ -159,10 +161,16 @@
               ;; but lists and #expr hold none
               paste? (and body (not (. ctx.vars "$FNC-STRICT$"))
                           (not (body:find ";" 1 true))
-                          (not (parser.mw-expr-body? body)))]
+                          (not (parser.mw-expr-body? body)))
+              ;; only what parsed is cached
+              text? (and paste? (= (. ctx.parse-cache name) nil)
+                         (or (msg:find "^lexer: ")
+                             (msg:find "^parser: unexpected token")
+                             (msg:find "^parser: empty formula"))
+                         true)]
           ;; no row to calculate from so $BG$ = rgba(0, 0, 0) is just text
           (when (not (and paste? (= (next ctx.row) nil)))
-            (warn! name reason ctx))
+            (warn! name reason ctx text?))
           (when paste? body)))))
 
 (fn gsub-dollars [s env f]

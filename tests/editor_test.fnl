@@ -121,13 +121,35 @@ $ROFBUG$ = Firerate
     (assert-eq (. tables 1 :rows 1) ["3" "$DPS$" "{{Money|$DPS$}}  $5"] "cell")
     (assert-eq (. tables 1 :headers 3) "DPS$HREF$" "header")
     (assert-eq warnings
-               ["'''Neowbunto''': $HREF$ at level 0 in an untitled table: not defined in <var>"
-                "'''Neowbunto''': $DPS$ at level 3 in an untitled table: unresolved identifier 'Firerat'"
-                "'''Neowbunto''': $FREE$: not defined in <var>"]
+               [{:name "HREF"
+                 :message "'''Neowbunto''': $HREF$ at level 0 in an untitled table: not defined in <var>"}
+                {:name "DPS"
+                 :message "'''Neowbunto''': $DPS$ at level 3 in an untitled table: unresolved identifier 'Firerat'"
+                 :text false}
+                {:name "FREE"
+                 :message "'''Neowbunto''': $FREE$: not defined in <var>"}]
                "warnings")
     (assert-eq (evaluate "{|\n! A\n|-\n| 1\n|}")
                {:tables [{:title "" :headers ["A"] :rows [["1"]]}]
                 :warnings []} "the next page starts clean"))
+  (suite "warning tells text from a broken formula")
+  (each [body text (pairs {"Slows (30%)" true
+                           "2 Damage" true
+                           "$HREF$ $HREF$ Hidden" true
+                           "Damage / Firerat" false
+                           "(Damage / 2" false
+                           "Damage *" false
+                           "Damage / 0" false
+                           "{{#expr:Damage / Firerat}}" false})]
+    (let [row (fn [strict]
+                (. (evaluate (table-page (.. strict "$HREF$ = [[A]]\n$X$ = "
+                                             body)
+                                         "Level !! Damage !! X" "0 || 5 || $X$"))
+                   :warnings))
+          [{: name &as warning} more] (row "")]
+      (assert-eq [name (or warning.text false) more] ["X" text] body)
+      (assert-eq (. (row "$FNC-STRICT$ =\n") 1 :text) false
+                 (.. body " on a strict page"))))
   true)
 
 {: run : differences}

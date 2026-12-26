@@ -130,7 +130,10 @@ const data = (text, digits) => {
 			.filter(Boolean)
 			.flatMap((rows) => ["rows", ...rows.map((row) => row.join("||"))]),
 	]);
-	return [...lines, ...warnings].join("\n");
+	return [
+		...lines,
+		...warnings.map(({ message, name, text }) => message + name + (text ?? "nil")),
+	].join("\n");
 };
 const pages = compare("pages.txt", (name) => {
 	const [, digits, path] = name.match(/^(?:(2|10) )?(.*)$/);

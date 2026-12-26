@@ -261,7 +261,7 @@ local function data(text, digits)
 		end
 	end
 	for _, warning in ipairs(result.warnings) do
-		lines[#lines + 1] = warning
+		lines[#lines + 1] = warning.message .. warning.name .. tostring(warning.text)
 	end
 	return table.concat(lines, "\n")
 end

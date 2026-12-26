@@ -23,7 +23,9 @@
                             (table.insert plain value)
                             (table.insert bugged (or v-rof value))))
                         "")}]
-    (set mw.addWarning (fn [warning] (table.insert warnings warning)))
+    (set mw.addWarning
+         (fn [message name text]
+           (table.insert warnings {: message : name : text})))
     (let [(page ctx tables) (render.walk-page (render.strip-var-blocks content)
                                               cfg frame builder)]
       (fn show [s ?formula-env]
