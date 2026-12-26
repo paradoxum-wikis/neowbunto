@@ -1,6 +1,6 @@
 # Neowbunto
 
-This repository contains the [Neowtext](https://tds.wiki/w/Help:Neowtext) engine ran on Scribunto, while the one that runs natively on JavaScript is integrated tightly inside the [Statistics Editor](https://github.com/paradoxum-wikis/Statistics-Editor).
+This repository contains the [Neowtext](https://tds.wiki/w/Help:Neowtext) engine for Scribunto and JavaScript.
 
 The final iteration of the old Neowbunto that was written entirely in Lua can be found [here](https://tds.wiki/w/Module:Neowbunto?oldid=604652).
 
@@ -27,6 +27,16 @@ cd neowbunto
 ```
 
 You can then find the built neowbunto in the `dist` directory.
+
+### JavaScript
+
+`./fnl.sh js` builds `dist/neowbunto.js` as an ES module that takes `mw` and `frame`:
+
+```js
+import neowbunto from "./neowbunto.js";
+
+neowbunto(mw).heeho(frame);
+```
 
 ## License
 
