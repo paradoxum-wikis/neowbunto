@@ -620,7 +620,29 @@ $A$ and $B$ and $OK$
         out (render-page wiki nil {:seed 1})]
     (assert-true (out:find "{{Foo|$A$}} and {{Foo|{{Bar|$B$}}}} and 4\n" 1 true)
                  "free text")
-    (assert-true (out:find "}} then 4\n" 1 true) "cell"))
+    (assert-true (out:find "|0||{{Foo|$A$}} then 4\n" 1 true) "cell"))
+  (suite "failed cell stays raw instead of showing the level 0 value")
+  (let [wiki "<var>
+$C$ = 1; 2
+$FNC-ROFBUG$ = Firerate
+</var>
+{| class=\"wikitable\"
+! Level !! Firerate !! C
+|-
+| 1 || 1 || $C$
+|-
+| 5 || 1 || $C$ $FNC-SCHEMA$
+|}
+Free: $C$"
+        out (render-page wiki nil {:seed 1})]
+    (assert-true (out:find "||2\n" 1 true) "level 1")
+    (assert-true (out:find "||$C$ \n" 1 true) "level 5 has no element")
+    (assert-true (out:find "Free: 1" 1 true) "free text is level 0")
+    (assert-true (not (out:find "\1" 1 true)) "no marker left"))
+  (suite "table without a Level column is level 0")
+  (let [out (render-page "<var>\n$C$ = 7; 8\n$L$ = Level + 1\n</var>\n{|\n! Name !! Cost !! L\n|-\n| a || $C$ || $L$\n|}"
+                         nil {:seed 1})]
+    (assert-true (out:find "|a||7||1\n" 1 true) "first element and Level = 0"))
   true)
 
 {:run run}

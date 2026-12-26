@@ -239,6 +239,12 @@
   (set xd-cache parse-cache)
   (gsub-dollars text formula-env expand-token))
 
+(fn hide-failed [name]
+  ;; finalize-output would retry $NAME$ at level 0
+  ;; so build-out turns \1 back into $ after it
+  (when (. failed name)
+    (.. "\1" name "\1")))
+
 (fn coerce-row-value [v]
   (or (wikitable.scrape-number v) v))
 
@@ -384,9 +390,11 @@
 
     (fn bind-row! []
       (set bound-norm row-norm)
-      (eval.bind-ctx! ctx-n row-norm false level)
-      (when has-rof
-        (eval.bind-ctx! ctx-r row-rof true level)))
+      ;; no Level column means level 0 like free text
+      (let [lvl (math.max level 0)]
+        (eval.bind-ctx! ctx-n row-norm false lvl)
+        (when has-rof
+          (eval.bind-ctx! ctx-r row-rof true lvl))))
 
     (each [line (each-line tbl)]
       ;; split-row-cells trims the cells
@@ -506,7 +514,10 @@
                                               v-rof)))
                       (set (. outc ci) v-norm))
                   (set col-idx (+ col-idx 1))))
-              (let [row (table.concat outc "||" 1 (length cells))]
+              (var row (table.concat outc "||" 1 (length cells)))
+              (when (next failed)
+                (set row (gsub-dollars row formula-env hide-failed)))
+              (do
                 ;; glued |- |+ |} are row / caption / end instead of cell
                 (table.insert out (.. (if (row:find "^[-+}]") "| " "|") row))))
             (table.insert out line))))
@@ -638,11 +649,15 @@
             (table.insert result processed))))
       (when (<= cursor n)
         (table.insert result (content:sub cursor)))
-      (trim (finalize-output (table.concat result) vars formula-env parse-cache
-                             {:frame frame
-                              :table-cache page-cache
-                              :prefix prefix0
-                              :branch-map page-bmap})))))
+      (let [o (trim (finalize-output (table.concat result) vars formula-env
+                                     parse-cache
+                                     {:frame frame
+                                      :table-cache page-cache
+                                      :prefix prefix0
+                                      :branch-map page-bmap}))]
+        (if (next failed)
+            (pick-values 1 (o:gsub "\1" "$"))
+            o)))))
 
 (fn blank-byte? [b]
   (or (= b 32) (= b 9)))

@@ -44,6 +44,10 @@
       (set mw.text.nowiki saved)
       (assert-eq got ["'''Neowbunto''': [$Nope$: not defined in <var>]"]
                  "through mw.text.nowiki")))
+  (suite "table without a Level column")
+  (assert-eq (warnings-of "<var>\n$C$ = 7; 8\n$X$ = Damage / Firerat\n</var>\n{|\n! Name !! Damage !! C !! X\n|-\n| a || 5 || $C$ || $X$\n|}")
+             ["'''Neowbunto''': $X$ at level 0 in an untitled table: unresolved identifier 'Firerat'"]
+             "$C$ shows its level 0 element")
   true)
 
 {:run run}
