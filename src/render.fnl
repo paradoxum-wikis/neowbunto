@@ -305,6 +305,9 @@
         (set rc? true)
         ""))
 
+    (fn expand-header [cell]
+      (expand-dollars cell ctx-n))
+
     (fn bind-row! []
       (set bound-norm row-norm)
       (set ctx-n.row row-norm)
@@ -337,25 +340,15 @@
                 (when ctx-r
                   (set-row-field! row-rof "Level" "Level" level)))
               (table.insert out line))
-            (and (= b 33) (not (: (t:lower) :find "colspan" 1 true)))
+            (and (= b 33) (not (wikitable.title-line? t)))
             (do
               (set li (+ li 1))
-              (if (t:find "$" 1 true)
-                  (let [body (t:sub 2)
-                        (norm) (body:gsub "%|%|" "!!")]
-                    (each [cell (: (.. norm "!!") :gmatch "([^!]*)!!")]
-                      (let [hc (trim cell)]
-                        (when (not= hc "")
-                          (let [temp (expand-dollars hc ctx-n)
-                                clean (wikitable.clean-header-text temp)]
-                            (when (not= clean "")
-                              (table.insert headers clean)
-                              (table.insert header-keys
-                                            (pick-values 1
-                                                         (clean:gsub "%s+" "")))))))))
-                  (each [_ h (ipairs (. line-cells li))]
-                    (table.insert headers h)
-                    (table.insert header-keys (pick-values 1 (h:gsub "%s+" "")))))
+              (local names (if (find t "$" 1 true)
+                               (wikitable.split-header-cells t expand-header)
+                               (. line-cells li)))
+              (each [_ h (ipairs names)]
+                (table.insert headers h)
+                (table.insert header-keys (pick-values 1 (h:gsub "%s+" ""))))
               (table.insert out line))
             (and (= b 124) (not= (byte t 2) 125))
             (do

@@ -104,17 +104,14 @@
 (fn title-line? [t]
   (and (= (byte t 1) 33) (: (lower t) :find "colspan" 1 true)))
 
-(fn header-line? [t]
-  (and (= (byte t 1) 33) (not (title-line? t))))
-
-(fn split-header-cells [line]
+(fn split-header-cells [line ?expand]
   ;; || -> !! in headers are undocumented on MediaWiki's docs
   ;; but are actually converted anyway
   (let [body (line:sub 2)
         (norm) (body:gsub "%|%|" "!!")
         cells []]
     (each [cell (: (.. norm "!!") :gmatch "([^!]*)!!")]
-      (let [h (clean-header-text cell)]
+      (let [h (clean-header-text (or (and ?expand (?expand cell)) cell))]
         (when (not= h "")
           (table.insert cells h))))
     cells))
@@ -272,7 +269,6 @@
  :strip-cell-refs strip-cell-refs
  :split-header-cells split-header-cells
  :split-row-cells split-row-cells
- :header-line? header-line?
  :title-line? title-line?
  :extract-title extract-title
  :detect-branch detect-branch
