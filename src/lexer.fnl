@@ -64,7 +64,7 @@
   (and (byte s (+ j 1)) (not (find s "^[%s%d%+%-%*/%%%(%)%$%.%[]" (+ j 1)))))
 
 (fn glued? [s j]
-  ;; i.e. Charge-Up alnum - alnum
+  ;; e.g. Charge-Up alnum - alnum
   ;; not binary 'a - b' and not postfix --
   (and (alnum? (byte s (- j 1))) (alnum? (byte s (+ j 1)))))
 

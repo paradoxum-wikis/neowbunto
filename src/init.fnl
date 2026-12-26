@@ -15,8 +15,7 @@
         (trim raw))))
 
 (fn unescape-entities [s]
-  ;; &amp last parity with the current Neowbunto written in Lua
-  ;; may change later, hopefully I do not forget
+  ;; &amp; last or &amp;lt; would unescape twice
   (var t (tostring (or s "")))
   (when (t:find "&" 1 true)
     (set t (pick-values 1 (t:gsub "&lt;" "<")))

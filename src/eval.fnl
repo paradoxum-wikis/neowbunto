@@ -176,7 +176,7 @@
   (and c (or (<= 48 c 57) (<= 65 c 90) (<= 97 c 122) (= c 95))))
 
 (fn mid-multiword? [s a]
-  ;; Damage tail i.e. "Critical Damage"
+  ;; Damage tail e.g. "Critical Damage"
   ;; not the bare name after " + "
   (var i (- a 1))
   (while (and (> i 0) (= (s:byte i) 32))
@@ -328,7 +328,7 @@
 
 (fn materialize-expr-body [source ctx]
   ;; Table.Col first as ltr expand may already put things on the row
-  ;; i.e. Damage=n
+  ;; e.g. Damage=n
   (let [src (materialize-dollars (tostring (or source "")) ctx)
         expr0 (if (has-table-col? src)
                   (materialize-dotrefs src ctx)

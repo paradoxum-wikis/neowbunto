@@ -168,7 +168,7 @@
                    ast ast)))
 
 (set expand-varref
-     ;; after paste only pins / FNC-* / config keys still need this path
+     ;; after paste only pins / FNC-* / config keys / lists / #expr still need this path
      (fn [name var-env parse-cache parsing-stack]
        (let [(base pin-lvl pin-br) (parse-pin-parts name)
              raw (and var-env (. var-env base))

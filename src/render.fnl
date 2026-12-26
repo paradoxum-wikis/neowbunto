@@ -257,7 +257,7 @@
         out []
         recursion {}
         line-cells parsed.line-cells
-        ;; shared with the page cache rows, never write into it
+        ;; write here since line-cells are shared with page cache
         outc []
         formula-env ctx-n.formula-env
         rof-cols cfg.rof-cols

@@ -12,8 +12,8 @@ Commands:
 	help, -h             Show this help
 	setup                Download vendor deps (Fennel, DumbLuaParser, ...)
 	build                Compile + minify+optimize src/init.fnl -> dist/neowbunto.lua
-	test                 Run check + corpus
-	check                Unit tests
+	test                 Unit tests + corpus
+	check                Build and check the ship file
 	corpus               Corpus tests
 	compile <in.fnl> [out.lua]
                          Compile one Fennel file to dist/
