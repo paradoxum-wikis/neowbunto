@@ -224,7 +224,11 @@
       (let [start (text:find "{|" i true)]
         (if (not start)
             (set done true)
-            (let [finish (text:find "|}" start true)]
+            (do
+              (var finish (find text "|}" start true))
+              ;; |}} closes {{Foo|}} and not the table
+              (while (and finish (= (byte text (+ finish 2)) 125))
+                (set finish (find text "|}" (+ finish 2) true)))
               (if (not finish)
                   (set done true)
                   (let [stop (+ finish 1)]

@@ -163,6 +163,10 @@
     (assert-eq (scrape-number text) n text))
   (assert-eq (scrape-number "$DPS2$") nil "formula name")
   (assert-eq (scrape-number "None") nil "text")
+  (suite "|}} closes a template and not the table")
+  (let [tbl "{|\n! Level !! A\n|-\n| 0 || {{Foo|}}\n|-\n| 1 || {{{1|}}}\n|-\n| 2 || {{Foo\n|a=1\n|}}\n|}"]
+    (assert-eq (find-table-blocks (.. "a " tbl " b {|\n| 3\n|} c"))
+               [tbl "{|\n| 3\n|}"] "both tables whole"))
   true)
 
 {:run run}
