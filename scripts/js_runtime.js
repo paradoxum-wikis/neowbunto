@@ -456,13 +456,17 @@ function string_find(s, pattern, init, plain) {
 	}
 	const match = execute(regExp(pattern), s, from);
 	if (!match) return undefined;
-	const [whole, ...captures] = match;
-	return [match.index + 1, match.index + whole.length, ...captures];
+	const range = [match.index + 1, match.index + match[0].length];
+	for (let i = 1; i < match.length; i++) range.push(match[i]);
+	return range;
 }
 
 function string_find_first(s, pattern, init, plain) {
-	if (!plain) return first(string_find(s, pattern, init));
 	s = string(s);
+	if (!plain) {
+		const match = execute(regExp(string(pattern)), s, startAt(s, init));
+		return match ? match.index + 1 : undefined;
+	}
 	const at = s.indexOf(string(pattern), startAt(s, init));
 	return at < 0 ? undefined : at + 1;
 }

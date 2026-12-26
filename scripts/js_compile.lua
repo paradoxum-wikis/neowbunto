@@ -77,6 +77,7 @@ local function compile(source, path, runtime)
 
 	-- package.preload[name] = package.preload[name] or function
 	local modules = {}
+	local exports = {}
 	local function preloaded(node)
 		local target = node.type == "assignment" and node.targets[1].object
 		if target and target.object and target.object.name == "package" and not target.object.declaration then
@@ -84,26 +85,16 @@ local function compile(source, path, runtime)
 		end
 	end
 	for _, node in ipairs(ast.statements) do
-		local name = preloaded(node)
+		local name, load = preloaded(node)
 		if name then
 			modules[name] = name:gsub("%W", "_")
+			local body = load.body.statements
+			exports[name] = body[#body].type == "return" and body[#body].values[1]
 		end
 	end
 
 	local function constant(node)
 		return node.type == "literal" and type(node.value) == "string" and node.value or nil
-	end
-
-	-- string.find -> string_find
-	local function library(node)
-		if node.type == "identifier" and not node.declaration and BASIC[node.name] then
-			return node.name
-		end
-		local object = node.object
-		if object and object.type == "identifier" and not object.declaration and NAMESPACES[object.name] then
-			local name = object.name .. "_" .. (constant(node.member) or "?")
-			return in_runtime[name] and name or unsupported(node, "library function " .. name:gsub("_", ".", 1))
-		end
 	end
 
 	local UNKNOWN = { type = "unknown" }
@@ -132,13 +123,54 @@ local function compile(source, path, runtime)
 		end
 	end)
 
+	local function required(node)
+		if node.type == "call" and node.callee.name == "require" and not node.callee.declaration then
+			return exports[constant(node.arguments[1])] or unsupported(node, "require of an unknown module")
+		end
+	end
+
+	local function origin(node)
+		local declaration = node.type == "identifier" and node.declaration
+		if declaration then
+			local only
+			for _, value in ipairs(declaration.values) do
+				if value.type ~= "literal" or value.value ~= nil then
+					if only then
+						return node
+					end
+					only = value
+				end
+			end
+			return only and origin(only) or node
+		elseif node.type == "lookup" and constant(node.member) then
+			local object = origin(node.object)
+			for _, item in ipairs(required(object) and required(object).fields or {}) do
+				if constant(item.key) == node.member.value then
+					return origin(item.value)
+				end
+			end
+		end
+		return node
+	end
+
+	local function library(node)
+		node = origin(node)
+		if node.type == "identifier" and not node.declaration and BASIC[node.name] then
+			return node.name
+		end
+		local object = node.object
+		if object and object.type == "identifier" and not object.declaration and NAMESPACES[object.name] then
+			local name = object.name .. "_" .. (constant(node.member) or "?")
+			return in_runtime[name] and name or unsupported(node, "library function " .. name:gsub("_", ".", 1))
+		end
+	end
+
 	local function library_call(node)
 		if node.method then
 			local name = "string_" .. node.callee.member.value
 			return in_runtime[name] and name
 		end
-		local callee = node.callee
-		return callee.name == "require" and not callee.declaration and "require" or library(callee)
+		return required(node) and "require" or library(node.callee)
 	end
 
 	local kind
@@ -200,26 +232,12 @@ local function compile(source, path, runtime)
 		end
 	end)
 
-	local function function_of(callee)
-		local found
-		local declaration = callee.type == "identifier" and callee.declaration
-		for _, value in ipairs(declaration and declaration.values or {}) do
-			if value.type == "function" and not found then
-				found = value
-			elseif value.type ~= "literal" or value.value ~= nil then
-				return nil
-			end
-		end
-		return found
-	end
-
 	local function multiple(node)
 		local name = library_call(node)
 		if name then
 			return MULTIPLE[name] and not (name == "string_byte" and #node.arguments < (node.method and 2 or 3))
 		end
-		local callee = not node.method and function_of(node.callee)
-		return not (callee and callee.single)
+		return node.method or not origin(node.callee).single
 	end
 
 	local function open(node)
@@ -306,8 +324,7 @@ local function compile(source, path, runtime)
 		local name = library_call(node)
 		local arguments = spread(node.arguments)
 		if name == "require" then
-			local module = constant(node.arguments[1])
-			return "require$" .. (modules[module] or unsupported(node, "require of an unknown module")), ""
+			return "require$" .. modules[node.arguments[1].value], ""
 		elseif not node.method then
 			return name or expr(node.callee), arguments
 		end
@@ -467,6 +484,8 @@ local function compile(source, path, runtime)
 	local function store(target, value)
 		if target.type == "identifier" then
 			return target.declaration.js .. " = " .. value .. ";\n"
+		elseif required(origin(target.object)) then
+			unsupported(target, "assignment to a field of a module")
 		end
 		return "setIndex(" .. expr(target.object) .. ", " .. expr(target.member) .. ", " .. value .. ");\n"
 	end
