@@ -95,7 +95,7 @@
                   (when (not (k:match "^%$.*%$$"))
                     (set k (dollar-key k)))
                   (set (. vars k) v)
-                  (when (or (k:find "^%$FNC%-ROFBUG") (k:find "^%$ROFBUG"))
+                  (when (k:find "^%$F?N?C?%-?ROFBUG")
                     (set rof-key k))
                   (when (and (not is-fse) (k:find "FSE-" 1 true))
                     (set is-fse true))))))
@@ -104,11 +104,13 @@
 
 (fn get-var-key [vars prefix lead name]
   ;; PVP|Landmine tries Landmine then PVP then no tab
-  (let [(outer tab) (prefix:match "^(.-)|?([^|]*)$")
-        key (dollar-key (.. lead tab (if (= tab "") "" "-") name))]
-    (if (or (= tab "") (. vars key))
-        key
-        (get-var-key vars outer lead name))))
+  (if (= prefix "")
+      (dollar-key (.. lead name))
+      (let [tab (prefix:match "[^|]*$")
+            key (dollar-key (.. lead tab "-" name))]
+        (if (. vars key)
+            key
+            (get-var-key vars (prefix:sub 1 (- -2 (length tab))) lead name)))))
 
 (fn strip-refs [raw]
   (var body (tostring (or raw "")))
