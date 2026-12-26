@@ -76,15 +76,6 @@
         (inner) (tabs.inner:gsub "[^%a%d]+" "")]
     (: (.. outer "|" inner) :match "^|?(.-)|?$")))
 
-(fn new-toggle-builder [?seed]
-  (when ?seed
-    (math.randomseed ?seed))
-  (when (and (not ?seed) os os.clock)
-    (math.randomseed (math.floor (* (os.clock) 777777777))))
-  {:id (.. "rofbug-" (tostring (math.random 100000 999999)))
-   :classes []
-   :cell-count 0})
-
 (fn next-cell-toggle! [builder]
   (let [cell-id (.. builder.id "-c" builder.cell-count)]
     (set builder.cell-count (+ builder.cell-count 1))
@@ -97,6 +88,10 @@
       cell-id "-off\">" v-norm "</span>"
       "<span class=\"mw-collapsible\" id=\"mw-customcollapsible-" cell-id
       "-on\">" v-rof "</span>"))
+
+(fn toggle-cell [builder value v-rof attrs]
+  ;; attrs only work outside of spans
+  (.. (or attrs "") (rof-cell-html (next-cell-toggle! builder) value v-rof)))
 
 (fn history-page? []
   ;; never show .open-se on /History
@@ -192,7 +187,7 @@
       (warn! name "refers back to itself" xd-ctx)
       (let [r (eval-var-name name xd-ctx)]
         (if (not= (type r) :string)
-            (and r (fmt r))
+            (and r (fmt r xd-ctx.pattern))
             (find r "$" 1 true)
             (do
               (set (. xd-active name) true)
@@ -207,11 +202,32 @@
   (set xd-ctx ctx)
   (gsub-dollars text ctx.formula-env expand-token))
 
-(fn hide-failed [name]
-  ;; finalize-output would retry $NAME$ at level 0
-  ;; so build-out turns \1 back into $ after it
+(fn hide-name [name]
   (when (. failed name)
     (.. "\1" name "\1")))
+
+(fn hide-failed [text formula-env]
+  ;; finalize-output would retry $NAME$ at level 0
+  ;; so finish turns \1 back into $ after it
+  (if (next failed)
+      (gsub-dollars text formula-env hide-name)
+      text))
+
+(fn join-row [cells n formula-env]
+  (let [row (hide-failed (table.concat cells "||" 1 n) formula-env)]
+    ;; glued |- |+ |} are row / caption / end instead of cell
+    (.. (if (row:find "^[-+}]") "| " "|") row)))
+
+(fn new-toggle-builder [?seed]
+  (when ?seed
+    (math.randomseed ?seed))
+  (when (and (not ?seed) os os.clock)
+    (math.randomseed (math.floor (* (os.clock) 777777777))))
+  {:id (.. "rofbug-" (tostring (math.random 100000 999999)))
+   :classes []
+   :cell-count 0
+   :cell toggle-cell
+   :row join-row})
 
 (fn coerce-row-value [v]
   (or (wikitable.scrape-number v) v))
@@ -286,8 +302,10 @@
         has-rc (next rc-names)
         row-norm {}]
     (enter-table! ctx-n parsed row-norm)
+    (set ctx-n.pattern builder.pattern)
     (when ctx-r
-      (enter-table! ctx-r parsed row-rof))
+      (enter-table! ctx-r parsed row-rof)
+      (set ctx-r.pattern builder.pattern))
     (var level -1)
     (var col-idx 1)
     ;; lines must be classified exactly like parse-table or li drifts
@@ -379,18 +397,10 @@
                       (set-row-field! row-rof h h-key rv)
                       (set v-rof (fmt rv "%.3f"))))
                   (if (and ctx-r (not= value v-rof))
-                      ;; attrs only work outside of spans
-                      (set (. outc ci)
-                           (.. (or attrs "")
-                               (rof-cell-html (next-cell-toggle! builder) value
-                                              v-rof)))
+                      (set (. outc ci) (builder:cell value v-rof attrs))
                       (set (. outc ci) v-norm))
                   (set col-idx (+ col-idx 1))))
-              (var row (table.concat outc "||" 1 (length cells)))
-              (when (next failed)
-                (set row (gsub-dollars row formula-env hide-failed)))
-              ;; glued |- |+ |} are row / caption / end instead of cell
-              (table.insert out (.. (if (row:find "^[-+}]") "| " "|") row)))
+              (table.insert out (builder.row outc (length cells) formula-env)))
             (table.insert out line))))
     (table.concat out "\n")))
 
@@ -437,7 +447,14 @@
                                 (expand-dollars (.. "$" name "$") ctx)
                                 r))))))))
 
-(fn build-out [content cfg frame builder]
+(fn finish [text ctx]
+  (let [out (finalize-output text ctx)]
+    (if (next failed)
+        (pick-values 1 (out:gsub "\1" "$"))
+        out)))
+
+(fn walk-page [content cfg frame builder]
+  (set failed {})
   (let [spans (wikitable.find-table-spans content)
         parsed []
         prefixes []
@@ -485,11 +502,12 @@
                         (process-table span.text (. parsed i) ctx-n ctx-r cfg
                                        builder rc-names))))
       (table.insert result (content:sub cursor))
-      (let [ctx (tab-ctx cfg cfg.prefix parse-cache frame page-cache)
-            o (trim (finalize-output (table.concat result) ctx))]
-        (if (next failed)
-            (pick-values 1 (o:gsub "\1" "$"))
-            o)))))
+      (values (table.concat result)
+              (tab-ctx cfg cfg.prefix parse-cache frame page-cache) parsed))))
+
+(fn build-out [content cfg frame builder]
+  (let [(text ctx) (walk-page content cfg frame builder)]
+    (trim (finish text ctx))))
 
 (fn blank-byte? [b]
   (or (= b 32) (= b 9)))
@@ -522,7 +540,6 @@
     (table.concat out)))
 
 (fn render-page [content frame ?opts]
-  (set failed {})
   (let [opts (or ?opts {})
         (cfg is-fse) (config.parse-page-config content (or opts.prefix ""))
         body (strip-var-blocks content)
@@ -544,6 +561,9 @@
  :rof-cell-html rof-cell-html
  :make-editor-btn-html make-editor-btn-html
  :wrap-rofbug wrap-rofbug
+ :hide-failed hide-failed
+ :finish finish
+ :walk-page walk-page
  :build-out build-out
  :strip-var-blocks strip-var-blocks
  :render-page render-page}
