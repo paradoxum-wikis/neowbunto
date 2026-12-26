@@ -1,7 +1,6 @@
 ;; The lovely AST evaluator
 
 (local config (require :config))
-(local mwexpr (require :mwexpr))
 (local parser (require :parser))
 (local {: scrape-number} (require :wikitable))
 
@@ -337,15 +336,10 @@
         hit (. memo expr)]
     (if (not= hit nil)
         hit
-        (let [out (tostring (or (frame:callParserFunction {:name "#expr"
-                                                           :args [expr]})
-                                ""))
+        (let [out (frame:callParserFunction {:name "#expr" :args [expr]})
               res [out (tonumber out)]]
           (set (. memo expr) res)
           res))))
-
-(fn call-parser-expr [frame expr]
-  (. (parser-expr frame expr) 2))
 
 (fn alpha-byte? [c]
   (and c (or (<= 65 c 90) (<= 97 c 122))))
@@ -396,25 +390,21 @@
     (materialize-expr expr0 b)))
 
 (fn expand-inline-expr [text ctx]
-  (pick-values 1
-               (: (tostring (or text "")) :gsub "{{#expr:(.-)}}"
-                  (fn [body]
-                    (let [(ok expr) (pcall materialize-expr-body body ctx)
-                          expr (if ok expr body)
-                          frame ctx.frame]
-                      (if (and frame frame.callParserFunction)
-                          (. (parser-expr frame expr) 1)
-                          (tostring (or (mwexpr.eval expr {}) ""))))))))
+  (pick-values 1 (text:gsub "{{#expr:(.-)}}"
+                            (fn [body]
+                              ;; #expr shows its own error on failed lookup
+                              (let [(ok expr) (pcall materialize-expr-body body
+                                                     ctx)]
+                                (. (parser-expr ctx.frame
+                                                (or (and ok expr) body))
+                                   1))))))
 
 (fn eval-mw-expr-node [source ctx]
   (let [expr (materialize-expr-body source ctx)
-        frame ctx.frame]
-    (if (and frame frame.callParserFunction)
-        (let [n (call-parser-expr frame expr)]
-          (when (= n nil)
-            (error (.. "eval: #expr returned non-number for: " expr)))
-          n)
-        (mwexpr.eval expr {}))))
+        [_ n] (parser-expr ctx.frame expr)]
+    (when (= n nil)
+      (error (.. "eval: #expr returned non-number for: " expr)))
+    n))
 
 (fn substitute-row-keys [text row level]
   (var s (tostring (or text "")))
@@ -441,14 +431,9 @@
   ;; #expr first so local Damage cannot eat Table.Damage
   (let [expanded (expand-inline-expr raw ctx)
         subbed (substitute-row-keys expanded (or ctx.row {}) ctx.level)
-        frame ctx.frame
-        done (if (and frame frame.preprocess)
-                 (frame:preprocess subbed)
-                 subbed)
-        s (tostring done)
-        trimmed (pick-values 1 (s:match "^%s*(.-)%s*$"))
-        n (tonumber trimmed)]
-    (if (not= n nil) n done)))
+        done (ctx.frame:preprocess subbed)]
+    ;; tonumber skips whitespace around it
+    (or (tonumber done) done)))
 
 (fn resolve-named-ast [ctx name]
   (let [asts (or ctx.formula-asts ctx.parse-cache)
@@ -656,5 +641,4 @@
  :expr-bindings expr-bindings
  :materialize-expr materialize-expr
  :expand-inline-expr expand-inline-expr
- :call-parser-expr call-parser-expr
  :substitute-row-keys substitute-row-keys}

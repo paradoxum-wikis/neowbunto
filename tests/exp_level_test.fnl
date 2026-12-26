@@ -1,10 +1,10 @@
 ;; EXP / Level / TOTAL-EXP via #expr
 
-(local {: suite : assert-eq : assert-true} (require :test_util))
+(local {: suite : assert-eq : assert-true : make-ctx} (require :test_util))
 (local {: parse-var : parse-var-env : mw-expr-body? : extract-mw-expr}
        (require :parser))
 
-(local {: eval-node : make-ctx : sum-total : expr-bindings} (require :eval))
+(local {: eval-node : sum-total : expr-bindings} (require :eval))
 (local mwexpr (require :mwexpr))
 (local {: render-page} (require :render))
 
@@ -43,19 +43,25 @@ $R$ = $FNC-RECURSION$
   (assert-true (not (mw-expr-body? "Damage / Firerate")) "plain formula")
   (assert-true (not (mw-expr-body? "{{Exp|1}}")) "template is not #expr")
   (suite "mwexpr: MediaWiki #expr language")
-  (assert-eq (mwexpr.eval "1+2*3" {}) 7 "precedence")
-  (assert-eq (mwexpr.eval "2^3^2" {}) 512 "power right-assoc (2^(3^2))")
-  (assert-eq (mwexpr.eval "floor(50 * 1.09^(1 - 1) * (1 > 0))" {}) 50 "L1 nums")
-  (assert-eq (mwexpr.eval "floor(50 * 1.09^(0 - 1) * (0 > 0))" {}) 0 "L0 nums")
-  (assert-eq (mwexpr.eval "floor(50 * 1.09^(2 - 1) * (2 > 0))" {}) 54 "L2 nums")
-  (assert-eq (mwexpr.eval EXP-BODY {"Level" 1}) 50 "L1 via binding")
-  (assert-eq (mwexpr.eval EXP-BODY {"Level" 0}) 0 "L0 via binding")
-  (assert-eq (mwexpr.eval EXP-BODY {"Level" 3}) 59 "L3 via binding")
-  (assert-eq (mwexpr.eval-wrapped EXP-RAW {"Level" 2}) 54 "wrapped form")
-  ;; MediaWiki infix round (Bomb Damage * 0.3 round 0)
-  (assert-eq (mwexpr.eval "10.7 round 0" {}) 11 "round 0")
-  (assert-eq (mwexpr.eval "2 * 3.5 round 0" {}) 7 "round after *")
-  (assert-eq (mwexpr.eval "1.234 round 2" {}) 1.23 "round 2")
+  ;; checked against ExprParser.php
+  (each [expr want (pairs {"1+2*3" "7"
+                           "2^3^2" "64"
+                           "-2^2" "4"
+                           "10.7 round 0" "11"
+                           "2 * 3.5 round 0" "7"
+                           "1.5 + 1.7 round 0" "3"
+                           "-2.5 round 0" "-3"
+                           "1.005 round 2" "1.01"
+                           "floor 3.7 * 2" "6"
+                           "-7 mod 3" "-1"
+                           "7.5 mod 2" "1"
+                           "1e-05 * 200000" "2"
+                           "1 < 2 = 1" "1"
+                           "floor(50 * 1.09^(2 - 1) * (2 > 0))" "54"
+                           "5 / 0" "<strong class=\"error\">Expression error: Division by zero.</strong>"
+                           "2 * Bogus" "<strong class=\"error\">Expression error: Unrecognized word \"bogus\".</strong>"
+                           "(1" "<strong class=\"error\">Expression error: Unclosed bracket.</strong>"})]
+    (assert-eq (mwexpr.eval expr) want expr))
   (suite "parse EXP -> [:mw-expr body], eval with ctx.level")
   (let [env {"EXP" EXP-RAW}
         cache {}
@@ -121,7 +127,7 @@ $R$ = $FNC-RECURSION$
                        :config {:vars vars :formula-env env}})]
     (assert-eq (eval-node ctx (. cache "TE")) 104 "TE@2"))
   (suite "render Levels table (recursion + EXP + TE)")
-  (let [out (render-page scout-levels nil {:seed 1})]
+  (let [out (render-page scout-levels (mw._makeFrame) {:seed 1})]
     (assert-true (not (out:find "%$EXP%$")) "no raw $EXP$")
     (assert-true (not (out:find "%$TE%$")) "no raw $TE$")
     (assert-true (out:find "{{Exp|50}}" 1 true) "L1 exp")
@@ -148,7 +154,7 @@ $4BP$ = Operator Stats.Coordination Damage Boost * 4
 | 2 || $4BP$ || {{#expr:floor(Operator Stats.Damage * (1 + Operator Stats.Coordination Damage Boost * 4 * 0.01))}}
 |}
 "
-        out (render-page src nil {:seed 1})]
+        out (render-page src (mw._makeFrame) {:seed 1})]
     (assert-true (not (out:find "Unrecognized" 1 true)) "no expr error")
     (assert-true (not (out:find "{{#expr:" 1 true)) "expr expanded")
     (assert-true (out:find "40" 1 true) "10% * 4")

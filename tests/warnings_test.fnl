@@ -7,7 +7,7 @@
   (let [got []
         saved mw.addWarning]
     (set mw.addWarning (fn [text] (table.insert got text)))
-    (render-page src nil {:seed 1})
+    (render-page src (mw._makeFrame) {:seed 1})
     (set mw.addWarning saved)
     got))
 

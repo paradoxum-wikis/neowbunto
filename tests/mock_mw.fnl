@@ -1,6 +1,6 @@
 ;; local Scribunto mw + frame mock
-;; #expr goes through mwexpr (same language offline)
-;; callParserFunction accepts name+args, varargs, or { name, args }
+
+(local mwexpr (require :mwexpr))
 
 (fn unstrip-no-wiki [s]
   s)
@@ -51,35 +51,12 @@
     (fn frame.getParent [_]
       nil)
 
-    (fn frame.callParserFunction [_self a b ...]
-      (var name nil)
-      (var expr nil)
-      (if (and (= (type a) :table) a.name)
-          (do
-            (set name a.name)
-            (set expr (or (and a.args (. a.args 1)) a.args)))
-          (= (type b) :table)
-          (do
-            (set name a)
-            (set expr (or (. b 1) (. b ""))))
-          (do
-            (set name a)
-            (set expr b)))
-      (when (= (type expr) :table)
-        (set expr (or (. expr 1) (. expr ""))))
-      (if (or (= name "#expr") (= name "expr") (= name "expr:"))
-          (let [mwexpr (require :mwexpr)]
-            ;; Scribunto does not preprocess PF args
-            (tostring (mwexpr.eval (tostring (or expr "0")) {})))
-          ""))
+    (fn frame.callParserFunction [_ {: name : args}]
+      (assert (= name "#expr") name)
+      (mwexpr.eval (. args 1)))
 
-    (fn frame.preprocess [self s]
-      (let [text (tostring (or s ""))]
-        (pick-values 1
-                     (text:gsub "{{#expr:(.-)}}"
-                                (fn [body]
-                                  (self:callParserFunction {:name "#expr"
-                                                            :args [body]}))))))
+    (fn frame.preprocess [_ s]
+      (pick-values 1 (s:gsub "{{#expr:(.-)}}" mwexpr.eval)))
 
     frame))
 

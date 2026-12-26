@@ -1,5 +1,7 @@
 ;; assertion helpers for unit suites
 
+(local eval (require :eval))
+
 (var passed 0)
 (var failed 0)
 (var current-suite "")
@@ -90,6 +92,12 @@
           (print (.. "  actual: " (tostring err))))
         (set passed (+ passed 1)))))
 
+(fn make-ctx [opts]
+  ;; #invoke always comes with a frame
+  (let [ctx (eval.make-ctx opts)]
+    (set ctx.frame (or ctx.frame (mw._makeFrame)))
+    ctx))
+
 (fn summary []
   (print (.. "\n" passed " passed, " failed " failed"))
   (when (> failed 0)
@@ -101,5 +109,6 @@
  :assert-true assert-true
  :assert-near assert-near
  :assert-error assert-error
+ :make-ctx make-ctx
  :summary summary
  :deep-eq? deep-eq?}

@@ -1,12 +1,25 @@
 ;; eval unit + tower-ish numbers
 
-(local {: suite : assert-eq : assert-near : assert-error : assert-true}
-       (require :test_util))
+(local {: suite
+        : assert-eq
+        : assert-near
+        : assert-error
+        : assert-true
+        : make-ctx} (require :test_util))
 
-(local {: eval-node : eval-string : sum-series : expand-inline-expr}
-       (require :eval))
+(local eval (require :eval))
+(local {: sum-series} eval)
 
 (local {: parse-with-env : parse-var-env : parse-var} (require :parser))
+
+(fn eval-node [opts ast]
+  (eval.eval-node (make-ctx opts) ast))
+
+(fn eval-string [s opts env]
+  (eval.eval-string s (make-ctx opts) env))
+
+(fn expand-inline-expr [text opts]
+  (eval.expand-inline-expr text (make-ctx opts)))
 
 (fn run []
   (suite "num / binop / pow / unop pure arithmetic")

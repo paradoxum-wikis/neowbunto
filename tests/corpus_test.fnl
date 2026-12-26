@@ -29,7 +29,7 @@
 (fn smoke-one [name]
   (let [path (.. "tests/towers/" name)
         raw (read-file path)
-        (ok result) (pcall render-page raw nil {:seed 1})]
+        (ok result) (pcall render-page raw (mw._makeFrame) {:seed 1})]
     (if ok
         (values true nil result)
         (values false (tostring result) nil))))

@@ -133,7 +133,7 @@ $DPS$ = Damage / Firerate
 |-
 | 0 || 0.75 || 2 || $DPS$
 |}"
-        html (render-page wiki nil {:seed 7})]
+        html (render-page wiki (mw._makeFrame) {:seed 7})]
     (assert-true (html:find "rofbug-wrapper" 1 true) "wrapper")
     (assert-true (html:find "wds-button" 1 true) "button")
     (assert-true (html:find "Disable Rate of Fire Bug" 1 true) "label")
@@ -149,7 +149,7 @@ $DPS$ = Damage / Firerate
 |-
 | 0 || 20 || 1.4 || $DPS$
 |}"
-        out (render-page wiki nil {:seed 1})]
+        out (render-page wiki (mw._makeFrame) {:seed 1})]
     (assert-true (not (out:find "rofbug-wrapper" 1 true)) "no wrapper")
     (assert-true (out:find "20" 1 true) "damage")
     (assert-true (or (out:find "14.29" 1 true) (out:find "14.285" 1 true)
@@ -255,7 +255,7 @@ $FNC-COST$ = 525; 200; 800
 |-
 | 1 || 1 || 1 || 4 || 0.12 || 1 || 0.6 || $DPS$$DPSREF$
 |}"
-        out (render-page wiki nil {:seed 3})
+        out (render-page wiki (mw._makeFrame) {:seed 3})
         has-num-ref (or (out:find "2.38 Gun DPS + 1 Poison DPS" 1 true)
                         (out:find "2.381 Gun DPS + 1 Poison DPS" 1 true))
         has-l1 (or (out:find "3.7 Gun DPS + 1 Poison DPS" 1 true)
@@ -280,7 +280,7 @@ $FNC-COST$ = 525
 |-
 | 0 || 1 || 1 || 4 || 0.12 || 1 || 1.2 || $DPS$<ref>$DPSGUN$ Gun DPS + $DPSPOISON$ Poison DPS</ref>
 |}"
-        out (render-page wiki nil {:seed 5})
+        out (render-page wiki (mw._makeFrame) {:seed 5})
         has-ref (or (out:find "2.38 Gun DPS + 1 Poison DPS" 1 true)
                     (out:find "2.381 Gun DPS + 1 Poison DPS" 1 true))]
     (assert-no-leftover-vars out "inline ref")
@@ -303,7 +303,7 @@ $FNC-COST$ = 525; 200
 |-
 | 0 || 1 || 1 || 4 || 0.1 || 1 || 1.2 || $DPS$$DPSREF$
 |}"
-        out (render-page wiki nil {:seed 11})
+        out (render-page wiki (mw._makeFrame) {:seed 11})
         has-norm (out:find "2.5 Gun DPS + 1 Poison DPS" 1 true)
         has-rof (or (out:find "2.35 Gun DPS + 1 Poison DPS" 1 true)
                     (out:find "2.353 Gun DPS + 1 Poison DPS" 1 true))]
@@ -372,7 +372,7 @@ $FNC-COST$ = 1; 1
 | 6 || 8 || 0.1 || $DPS$
 |}
 </tabber></div>"
-        out (render-page wiki nil {:seed 1})]
+        out (render-page wiki (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "4.86" 1 true) "Regular L0 CDPS ~4.86")
     (assert-true (out:find "166.67" 1 true) "Regular L5 CDPS 166.67")
     ;; gun only fixture (no $SDPS$ splash) so L6 is 246 not full Engineer 366
@@ -404,7 +404,7 @@ $FNC-ROFBUG$ = Firerate
 |-
 | 6 || 8 || 35 || 2 || 0.12 || 4 || $SDPS$
 |}"
-        out (render-page wiki nil {:seed 1})]
+        out (render-page wiki (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "420" 1 true) "no-ROF CDPS 420")
     (assert-true (out:find "363.33" 1 true) "ROF CDPS 363.33")
     (assert-true (not (out:find "416.67" 1 true)) "not unbugged-sentry 416.67")
@@ -478,7 +478,7 @@ $FNC-COST$ = 3000; 750; 2650; 4600; 7250; 12000; 20000; 31500; 12000; 15000; 200
 |-
 | 6 || {{Money|$TP$}} || 14 || 6 || 0.2 || 60 || 1.5 || $ADPS$ || $ACE$
 |}"
-        out (render-page wiki nil {:seed 1})]
+        out (render-page wiki (mw._makeFrame) {:seed 1})]
     (assert-true (or (out:find "215.38" 1 true) (out:find "215.4" 1 true))
                  "L5 ADPS")
     (assert-true (or (out:find "140.45" 1 true) (out:find "140.4" 1 true))
@@ -503,7 +503,7 @@ $X$ = Gun Stats.DPS2 + 0
 |-
 | 0 || $X$
 |}"
-        out (render-page wiki nil {:seed 1})]
+        out (render-page wiki (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "|0||30
 " 1 true) "Gun Stats.DPS2 = 30")
     (assert-no-leftover-vars out "DPS2 Table.Col"))
@@ -526,7 +526,7 @@ $NEG$ = 0 - 5
 | 3
 | $NEG$
 |}"
-        out (render-page wiki nil {:seed 1})]
+        out (render-page wiki (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "|0\n| -5\n" 1 true) "negative")
     (assert-true (out:find "|1\n| -\n" 1 true) "dash")
     (assert-true (out:find "|2\n| +5%\n" 1 true) "plus")
@@ -543,7 +543,7 @@ $Y$ = Gun Stats.Damage * 3
 |-
 | rowspan=\"1\" | 4 || style=\"width:50px\" | 7 || $X$ || $Y$
 |}"
-        out (render-page wiki nil {:seed 1})]
+        out (render-page wiki (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "||style=\"width:50px\" | 7||14||21" 1 true)
                  "row and Table.Col read 7 and attrs are kept")
     (assert-no-leftover-vars out "cell attrs"))
@@ -555,7 +555,7 @@ $FNC-ROFBUG$ = Firerate
 ! Level !! Firerate
 |-
 | 0 || style=\"width:50px\" | 1
-|}" nil {:seed 1})]
+|}" (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "||style=\"width:50px\" | <span" 1 true)
                  "attrs first")
     (assert-true (out:find "\">1</span>" 1 true) "normal value")
@@ -578,7 +578,7 @@ $Y$ = Gun Stats.Mod * 2
 |-
 | 3 || 1-3 || $X$ || $Y$
 |}"
-        out (render-page wiki nil {:seed 1})]
+        out (render-page wiki (mw._makeFrame) {:seed 1})]
     ;; row and Table.Col have to agree
     (assert-true (out:find "||-5%||-10||-10\n" 1 true) "unit")
     (assert-true (out:find "||{{Red|-1,000}}||-2000||-2000\n" 1 true)
@@ -599,7 +599,7 @@ Costs $500 now. DPS is $DPS$ and see $50REF$.
 |-
 | 1 || $RC$
 |}"
-        out (render-page wiki nil {:seed 1})]
+        out (render-page wiki (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "Costs $500 now. DPS is 10 and see <ref>half</ref>."
                            1 true) "free text")
     (assert-true (out:find "|0||$500 and dps 10\n" 1 true) "cell")
@@ -617,7 +617,7 @@ $A$ and $B$ and $OK$
 |-
 | 0 || $A$ then $OK$
 |}"
-        out (render-page wiki nil {:seed 1})]
+        out (render-page wiki (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "{{Foo|$A$}} and {{Foo|{{Bar|$B$}}}} and 4\n" 1 true)
                  "free text")
     (assert-true (out:find "|0||{{Foo|$A$}} then 4\n" 1 true) "cell"))
@@ -634,14 +634,14 @@ $FNC-ROFBUG$ = Firerate
 | 5 || 1 || $C$ $FNC-SCHEMA$
 |}
 Free: $C$"
-        out (render-page wiki nil {:seed 1})]
+        out (render-page wiki (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "||2\n" 1 true) "level 1")
     (assert-true (out:find "||$C$ \n" 1 true) "level 5 has no element")
     (assert-true (out:find "Free: 1" 1 true) "free text is level 0")
     (assert-true (not (out:find "\1" 1 true)) "no marker left"))
   (suite "table without a Level column is level 0")
   (let [out (render-page "<var>\n$C$ = 7; 8\n$L$ = Level + 1\n</var>\n{|\n! Name !! Cost !! L\n|-\n| a || $C$ || $L$\n|}"
-                         nil {:seed 1})]
+                         (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "|a||7||1\n" 1 true) "first element and Level = 0"))
   (suite "$Table.Col@N$ pins a level without a var")
   (let [out (render-page "<var>
@@ -667,7 +667,7 @@ $E$ = {{#expr:$Base Stats.Damage@1$ + 1}}
 | 1 || 30 || $R$ || $Base Stats.Damage@0$ || $E$
 |}
 Text: $Base Stats.Damage@1$ and $BaseStats.Damage@2@A$ and $Base Stats.Damage@2@Top Path$ and $Base Stats.Nope@1$ and me@1.com costs $5"
-                         nil {:seed 1})]
+                         (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "|1||30||3||10||16\n" 1 true)
                  "formula and cell and #expr")
     (assert-true (out:find "Text: 15 and 40 and 40 and $Base Stats.Nope@1$ and me@1.com costs $5"
@@ -686,7 +686,7 @@ $TP$ = Level * 100
 | 6 || none
 |-
 | 7 || $FNC-RECURSION$
-|}" nil {:seed 1})]
+|}" (mw._makeFrame) {:seed 1})]
     (assert-true (out:find "|4||{{Money|400}}\n" 1 true) "source cell")
     (assert-true (out:find "|5||{{Money|500}}\n" 1 true)
                  "copied with own level")
